@@ -1,0 +1,125 @@
+# BeSafe Bilseat Configuration
+# Child car seat for LiiS circular leasing model
+
+product:
+  name: "BeSafe Bilseat"
+  category: "car_seat"
+  description: "iZi Turn B i-Size rotating car seat, birth to 4 years"
+  brand: "BeSafe"
+  safety_standard: "UN ECE R129"
+
+design:
+  lifetime_years: 12          # Physical design life
+  use_cycle_years: 4          # Typical use per family (child 0-4)
+  max_cycles: 3               # Target reuse cycles
+  weight_kg: 15.5
+  main_materials:
+    - plastic_shell           # ABS/polycarbonate
+    - steel_isofix            # ISOFIX base
+    - foam_padding            # EPS impact foam
+    - fabric_cover            # Polyester/cotton blend
+    - harness_webbing         # Nylon webbing
+
+costs:
+  currency: "EUR"
+  manufacturing_unit_cost: 100    # Cost to manufacture new unit (sum of materials + labor + overhead)
+  refurbishment:
+    grade_a: 11               # Wash + inspect only
+    grade_b: 44               # Parts replacement (harness €15, padding €10, clips €3, labor €16)
+    grade_c: 6                # Disassembly for recycling
+  logistics:
+    delivery: 8               # Delivery to customer
+    return: 7                 # Return pickup
+  recertification: 15         # Safety re-certification (included in Grade B)
+
+# NEW: Bill of Materials breakdown
+materials:
+  bom:
+    plastic_shell:
+      name: "Plastic Shell (ABS)"
+      weight_kg: 5.2
+      virgin_cost_per_kg: 3.50
+      recycled_cost_per_kg: 2.80
+      recycled_content_pct: 0.0    # Currently 0%, can increase
+      recyclable: true
+      recovery_value_per_kg: 0.50
+    steel_isofix:
+      name: "Steel ISOFIX Frame"
+      weight_kg: 3.1
+      virgin_cost_per_kg: 2.00
+      recycled_cost_per_kg: 1.60
+      recycled_content_pct: 0.20   # 20% recycled steel
+      recyclable: true
+      recovery_value_per_kg: 0.80
+    foam_padding:
+      name: "EPS Foam Padding"
+      weight_kg: 2.0
+      cost_per_kg: 8.00
+      recyclable: false
+    fabric_cover:
+      name: "Fabric Cover"
+      weight_kg: 1.5
+      cost_per_kg: 12.00
+      recyclable: false
+    harness:
+      name: "Harness Assembly"
+      weight_kg: 0.4
+      cost_per_kg: 15.00
+      replacement_cost: 15.00      # Cost to replace during refurb
+      recyclable: false
+  # Calculated totals (for reference)
+  total_weight_kg: 12.2
+  total_material_cost: 52.00       # Sum: 18.20 + 6.20 + 16.00 + 18.00 + 6.00
+
+# NEW: Labor cost breakdown
+labor:
+  manufacturing:
+    hours_per_unit: 1.5
+    hourly_rate: 25.00
+    total: 37.50
+  refurbishment:
+    grade_a_hours: 0.3             # Wash, inspect, QC
+    grade_b_hours: 1.2             # Disassemble, replace parts, reassemble, QC
+    hourly_rate: 22.00
+  qc:
+    hours_per_unit: 0.25
+    hourly_rate: 28.00
+    total: 7.00                    # Included in manufacturing total
+
+# NEW: Overhead allocation
+overhead:
+  manufacturing_per_unit: 10.50    # Factory, equipment depreciation, utilities
+  # Note: 52 (materials) + 37.50 (labor) + 10.50 (overhead) = 100 (manufacturing_unit_cost)
+
+cti_parameters:
+  target_eolrr: 0.85          # 85% recovery rate target
+  target_pri_year2: 0.30      # 30% virgin material by Year 2
+  reusability_index: 0.85     # High - designed for extended use
+  remanufacturability_index: 0.75  # Medium-high - harness/padding replaceable
+  recyclability_index: 0.60   # Medium - mixed materials, metal recoverable
+
+return_assumptions:
+  return_rate: 0.90           # 90% of units returned (strong logistics)
+  grade_distribution:
+    a: 0.80                   # 80% reusable as-is (good product durability)
+    b: 0.15                   # 15% need refurbishment
+    c: 0.05                   # 5% scrap only
+  months_until_return: 48     # Average months before return
+
+environmental:
+  co2_manufacturing_kg: 7.3   # CO2 per new unit manufactured
+  co2_refurbishment_kg: 2.1   # CO2 per refurbishment
+  co2_logistics_kg: 1.2       # CO2 per delivery/return cycle
+  water_manufacturing_l: 250  # Water per new unit
+  water_refurbishment_l: 30   # Water per refurbishment (washing)
+
+pricing:
+  lease_monthly: 25           # EUR per month
+  lease_term_months: 24       # Standard lease term
+  deposit: 0                  # Deposit-free model
+
+notes:
+  - "ISOFIX mechanism can be re-certified for 2nd/3rd cycle"
+  - "Main wear points: harness webbing, padding, plastic clips"
+  - "Safety certification required between cycles (cost included in Grade B)"
+  - "12-year design life based on BeSafe engineering specs"

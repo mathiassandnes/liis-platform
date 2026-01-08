@@ -1,0 +1,131 @@
+# Hamax Bicycle Trailer Configuration
+# Child bicycle trailer for LiiS circular leasing model
+
+product:
+  name: "Hamax Outback"
+  category: "bicycle_trailer"
+  description: "Multi-sport child trailer for cycling, jogging, and strolling"
+  brand: "Hamax"
+  safety_standard: "EN 15918"
+
+design:
+  lifetime_years: 10          # Physical design life
+  use_cycle_years: 3          # Typical use per family
+  max_cycles: 3               # Target reuse cycles
+  weight_kg: 14.0
+  main_materials:
+    - aluminum_frame          # 6061 aluminum tubing
+    - fabric_canopy           # 600D polyester
+    - plastic_wheels          # Pneumatic tires with plastic hubs
+    - steel_hitch             # Trailer hitch mechanism
+    - foam_padding            # Seat padding
+
+costs:
+  currency: "EUR"
+  manufacturing_unit_cost: 150    # Higher cost than car seat (sum of materials + labor + overhead)
+  refurbishment:
+    grade_a: 15               # Wash + inspect + tire check
+    grade_b: 55               # Wheel replacement (€20), fabric repair (€15), hitch service (€10), labor €10)
+    grade_c: 8                # Disassembly for recycling
+  logistics:
+    delivery: 12              # Bulkier = higher shipping
+    return: 10                # Return pickup (folded)
+
+# NEW: Bill of Materials breakdown
+materials:
+  bom:
+    aluminum_frame:
+      name: "Aluminum Frame (6061)"
+      weight_kg: 4.5
+      virgin_cost_per_kg: 6.00
+      recycled_cost_per_kg: 4.80
+      recycled_content_pct: 0.30   # 30% recycled aluminum
+      recyclable: true
+      recovery_value_per_kg: 2.50  # Aluminum has high scrap value
+    fabric_canopy:
+      name: "600D Polyester Canopy"
+      weight_kg: 2.0
+      cost_per_kg: 15.00
+      recyclable: false
+    wheels_tires:
+      name: "Wheels & Tires"
+      weight_kg: 3.0
+      cost_per_kg: 8.00
+      replacement_cost: 20.00      # Cost to replace during refurb
+      recyclable: false
+    steel_hitch:
+      name: "Steel Hitch Mechanism"
+      weight_kg: 1.5
+      virgin_cost_per_kg: 3.00
+      recycled_cost_per_kg: 2.40
+      recycled_content_pct: 0.25   # 25% recycled steel
+      recyclable: true
+      recovery_value_per_kg: 1.00
+    foam_padding:
+      name: "Seat Foam Padding"
+      weight_kg: 1.0
+      cost_per_kg: 10.00
+      recyclable: false
+    hardware_fasteners:
+      name: "Hardware & Fasteners"
+      weight_kg: 0.5
+      cost_per_kg: 12.00
+      recyclable: true
+      recovery_value_per_kg: 0.50
+  # Calculated totals (for reference)
+  total_weight_kg: 12.5
+  total_material_cost: 78.00       # Sum: 27.00 + 30.00 + 24.00 + 4.50 + 10.00 + 6.00
+
+# NEW: Labor cost breakdown
+labor:
+  manufacturing:
+    hours_per_unit: 2.0            # More complex assembly than car seat
+    hourly_rate: 25.00
+    total: 50.00
+  refurbishment:
+    grade_a_hours: 0.5             # Wash, inspect, tire check, QC
+    grade_b_hours: 1.8             # Replace wheels/fabric, service hitch, QC
+    hourly_rate: 22.00
+  qc:
+    hours_per_unit: 0.25
+    hourly_rate: 24.00
+    total: 6.00                    # Included in manufacturing total
+
+# NEW: Overhead allocation
+overhead:
+  manufacturing_per_unit: 16.00    # Factory, equipment depreciation, utilities
+  # Note: 78 (materials) + 56 (labor) + 16 (overhead) = 150 (manufacturing_unit_cost)
+
+cti_parameters:
+  target_eolrr: 0.70          # 70% recovery rate (slightly lower due to bulk)
+  target_pri_year2: 0.35      # 35% virgin material by Year 2
+  reusability_index: 0.80     # High - metal frame very durable
+  remanufacturability_index: 0.70  # Medium - wheels/fabric replaceable
+  recyclability_index: 0.75   # Higher - aluminum frame highly recyclable
+
+return_assumptions:
+  return_rate: 0.75           # 75% return (bulky = harder logistics)
+  grade_distribution:
+    a: 0.65                   # 65% reusable as-is
+    b: 0.25                   # 25% need refurbishment (more outdoor wear)
+    c: 0.10                   # 10% scrap only
+  months_until_return: 36     # Average months before return
+
+environmental:
+  co2_manufacturing_kg: 12.5  # Higher due to aluminum
+  co2_refurbishment_kg: 3.0   # CO2 per refurbishment
+  co2_logistics_kg: 2.0       # Higher due to bulk
+  water_manufacturing_l: 180  # Water per new unit
+  water_refurbishment_l: 40   # Water per refurbishment
+
+pricing:
+  lease_monthly: 35           # EUR per month (higher value product)
+  lease_term_months: 18       # Shorter lease (seasonal use)
+  deposit: 0                  # Deposit-free model
+
+notes:
+  - "Aluminum frame extremely durable - rarely fails"
+  - "Main wear points: tires, fabric canopy, hitch mechanism"
+  - "Seasonal product - higher return rate in autumn"
+  - "Bulky storage may limit return logistics options"
+  - "Frame can outlast fabric by 2-3x if canopy replaceable"
