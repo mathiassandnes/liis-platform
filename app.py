@@ -93,51 +93,8 @@ selected_product = st.sidebar.selectbox(
 config = products[selected_product]
 
 # ============================================================
-# PRODUCT HEADER
+# SIDEBAR CONTROLS (must be before header to use slider values)
 # ============================================================
-product_info = config["product"]
-retail_price = product_info.get("retail_price", 0)
-lease_monthly = config["pricing"]["lease_monthly"]
-lease_term = config["pricing"]["lease_term_months"]
-total_lease_cost = lease_monthly * lease_term
-
-# Create header with image and product info
-header_col1, header_col2 = st.columns([1, 2])
-
-with header_col1:
-    if "image_url" in product_info:
-        st.image(product_info["image_url"], width=280)
-
-with header_col2:
-    st.subheader(product_info["name"])
-    st.caption(f"**{product_info['brand']}** | {product_info.get('safety_standard', '')}")
-    st.markdown(product_info["description"])
-
-    # Features list
-    if "features" in product_info:
-        with st.expander("Key Features", expanded=False):
-            for feature in product_info["features"]:
-                st.markdown(f"- {feature}")
-
-    # Price comparison
-    if retail_price > 0:
-        price_cols = st.columns(3)
-        with price_cols[0]:
-            st.metric("Retail Price", f"€{retail_price:,}")
-        with price_cols[1]:
-            st.metric("LiiS Lease", f"€{lease_monthly}/mo",
-                     delta=f"€{total_lease_cost} total ({lease_term}mo)")
-        with price_cols[2]:
-            savings_vs_buy = retail_price - total_lease_cost
-            if savings_vs_buy > 0:
-                st.metric("vs Buying", f"Save €{savings_vs_buy:,}",
-                         delta=f"{savings_vs_buy/retail_price*100:.0f}% less")
-            else:
-                st.metric("vs Buying", f"€{-savings_vs_buy:,} more",
-                         help="Premium for flexibility and circularity")
-
-st.markdown("---")
-
 st.sidebar.markdown("---")
 st.sidebar.header("Adjust Parameters")
 
@@ -192,6 +149,51 @@ customers_per_month = st.sidebar.slider(
     step=1,
     help="Monthly customer acquisition rate",
 )
+
+# ============================================================
+# PRODUCT HEADER (uses slider values)
+# ============================================================
+product_info = config["product"]
+retail_price = product_info.get("retail_price", 0)
+lease_term = config["pricing"]["lease_term_months"]
+total_lease_cost = lease_price * lease_term  # Uses slider value
+
+# Create header with image and product info
+header_col1, header_col2 = st.columns([1, 2])
+
+with header_col1:
+    if "image_url" in product_info:
+        st.image(product_info["image_url"], width=280)
+
+with header_col2:
+    st.subheader(product_info["name"])
+    st.caption(f"**{product_info['brand']}** | {product_info.get('safety_standard', '')}")
+    st.markdown(product_info["description"])
+
+    # Features list
+    if "features" in product_info:
+        with st.expander("Key Features", expanded=False):
+            for feature in product_info["features"]:
+                st.markdown(f"- {feature}")
+
+    # Price comparison
+    if retail_price > 0:
+        price_cols = st.columns(3)
+        with price_cols[0]:
+            st.metric("Retail Price", f"€{retail_price:,}")
+        with price_cols[1]:
+            st.metric("LiiS Lease", f"€{lease_price}/mo",  # Uses slider value
+                     delta=f"€{total_lease_cost} total ({lease_term}mo)")
+        with price_cols[2]:
+            savings_vs_buy = retail_price - total_lease_cost
+            if savings_vs_buy > 0:
+                st.metric("vs Buying", f"Save €{savings_vs_buy:,}",
+                         delta=f"{savings_vs_buy/retail_price*100:.0f}% less")
+            else:
+                st.metric("vs Buying", f"€{-savings_vs_buy:,} more",
+                         help="Premium for flexibility and circularity")
+
+st.markdown("---")
 
 # Derived values
 mfg_cost = config["costs"]["manufacturing_unit_cost"]
