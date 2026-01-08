@@ -113,102 +113,95 @@ selected_product = st.sidebar.selectbox(
 config = products[selected_product]
 
 # ============================================================
-# SIDEBAR CONTROLS (must be before header to use slider values)
+# SIDEBAR CONTROLS
 # ============================================================
-st.sidebar.markdown("---")
-st.sidebar.header("Adjust Parameters")
 
-# Sliders for key parameters
+# --- PRICING ---
+st.sidebar.header("💰 Pricing")
+lease_price = st.sidebar.slider(
+    "Monthly Lease Price",
+    min_value=10,
+    max_value=60,
+    value=config["pricing"]["lease_monthly"],
+    step=1,
+    format="€%d",
+    help="What customers pay per month",
+)
+
+# --- CIRCULARITY ---
+st.sidebar.markdown("---")
+st.sidebar.header("♻️ Circularity")
+
 return_rate = st.sidebar.slider(
     "Return Rate",
     min_value=0.50,
     max_value=1.00,
     value=config["return_assumptions"]["return_rate"],
     step=0.05,
-    help="Percentage of distributed products that are returned",
+    format="%.0f%%",
+    help="% of products returned at end of lease",
 )
 
-grade_a_pct = st.sidebar.slider(
-    "Grade A (Reusable) %",
-    min_value=0.30,
-    max_value=0.90,
-    value=config["return_assumptions"]["grade_distribution"]["a"],
-    step=0.05,
-    help="Products needing only wash + inspect",
-)
-
-grade_b_pct = st.sidebar.slider(
-    "Grade B (Refurbish) %",
+# Simplified: What % of returned products need significant repair?
+default_refurb_pct = config["return_assumptions"]["grade_distribution"]["b"] + config["return_assumptions"]["grade_distribution"].get("c", 0.05)
+refurb_needed_pct = st.sidebar.slider(
+    "Products Needing Repair",
     min_value=0.05,
     max_value=0.50,
-    value=config["return_assumptions"]["grade_distribution"]["b"],
+    value=min(0.50, default_refurb_pct),
     step=0.05,
-    help="Products needing parts replacement",
+    format="%.0f%%",
+    help="% of returns that need parts replacement (rest just need cleaning)",
 )
 
-grade_c_pct = 1.0 - grade_a_pct - grade_b_pct
-if grade_c_pct < 0:
-    st.sidebar.error("Grade A + B cannot exceed 100%")
-    grade_c_pct = 0.0
-    grade_a_pct = 0.5
-    grade_b_pct = 0.5
+# Derive grade distribution from single slider
+grade_a_pct = 1.0 - refurb_needed_pct - 0.05  # 5% always scrap
+grade_b_pct = refurb_needed_pct
+grade_c_pct = 0.05  # Fixed 5% scrap rate
 
-lease_price = st.sidebar.slider(
-    "Monthly Lease Price (EUR)",
-    min_value=10,
-    max_value=50,
-    value=config["pricing"]["lease_monthly"],
-    step=1,
-)
-
-customers_per_month = st.sidebar.slider(
-    "New Customers per Month",
-    min_value=5,
-    max_value=50,
-    value=10,
-    step=1,
-    help="Monthly customer acquisition rate",
-)
-
-# Cost sliders
+# --- COSTS ---
 st.sidebar.markdown("---")
-st.sidebar.header("Cost Parameters")
+st.sidebar.header("💵 Costs")
 
 mfg_cost = st.sidebar.slider(
-    "Manufacturing Cost (EUR)",
+    "Manufacturing Cost",
     min_value=50,
-    max_value=200,
+    max_value=250,
     value=config["costs"]["manufacturing_unit_cost"],
-    step=5,
+    step=10,
+    format="€%d",
     help="Cost to manufacture a new unit",
 )
 
-refurb_a = st.sidebar.slider(
-    "Refurb Cost - Grade A (EUR)",
-    min_value=5,
-    max_value=50,
-    value=config["costs"]["refurbishment"]["grade_a"],
-    step=1,
-    help="Wash + inspect only",
-)
-
-refurb_b = st.sidebar.slider(
-    "Refurb Cost - Grade B (EUR)",
-    min_value=20,
-    max_value=100,
-    value=config["costs"]["refurbishment"]["grade_b"],
+# Simplified: single refurb cost (weighted average handled internally)
+default_avg_refurb = (config["costs"]["refurbishment"]["grade_a"] * 0.7 +
+                      config["costs"]["refurbishment"]["grade_b"] * 0.3)
+avg_refurb_cost_input = st.sidebar.slider(
+    "Avg. Refurbishment Cost",
+    min_value=10,
+    max_value=80,
+    value=int(default_avg_refurb),
     step=5,
-    help="Parts replacement + labor",
+    format="€%d",
+    help="Average cost to refurbish a returned product",
 )
 
 logistics = st.sidebar.slider(
-    "Logistics Cost (EUR)",
+    "Logistics (per cycle)",
     min_value=5,
     max_value=40,
     value=config["costs"]["logistics"]["delivery"] + config["costs"]["logistics"]["return"],
-    step=1,
+    step=5,
+    format="€%d",
     help="Delivery + return shipping",
 )
+
+# Derive individual refurb costs from average (for calculations that need them)
+refurb_a = int(avg_refurb_cost_input * 0.4)  # Grade A is ~40% of average
+refurb_b = int(avg_refurb_cost_input * 1.8)  # Grade B is ~180% of average
+
+# Fixed simulation parameter (not exposed)
+customers_per_month = 10
 
 # ============================================================
 # PRODUCT HEADER (uses slider values)
@@ -255,12 +248,11 @@ with header_col2:
 
 st.markdown("---")
 
-# Calculate EoLRR and average refurb cost
+# Calculate EoLRR (End-of-Life Recovery Rate)
 eolrr = return_rate * (grade_a_pct + grade_b_pct)
-if grade_a_pct + grade_b_pct > 0:
-    avg_refurb_cost = (refurb_a * grade_a_pct + refurb_b * grade_b_pct) / (grade_a_pct + grade_b_pct)
-else:
-    avg_refurb_cost = refurb_a
+
+# Use the slider value directly for avg refurb cost
+avg_refurb_cost = avg_refurb_cost_input
 
 # Unit costs
 new_unit_cost = mfg_cost + logistics
