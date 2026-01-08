@@ -763,158 +763,202 @@ with cycle_col2:
     st.plotly_chart(fig_grades, width="stretch")
 
 # ============================================================
-# SECTION 5: PRODUCT LIFECYCLE - ATTRITION OVER CYCLES
+# SECTION 5: PRODUCT & MATERIAL LIFECYCLE
 # ============================================================
 st.markdown("---")
-st.header("Product Lifecycle: From New to End-of-Life")
+st.header("Product & Material Lifecycle")
 
 st.markdown("""
-Track what happens to **100 products** as they flow through multiple use cycles.
-Each cycle, some products are lost to non-returns or scrapping.
+Track **100 products** through their lifecycle. Products are **repaired and kept in service** -
+parts get replaced, with old parts recycled or discarded.
 """)
 
-# Simulate product flow through cycles
+# Simulate product and material flow through cycles
 lifecycle_data = []
 starting_units = 100
 
-units_in_circulation = starting_units
-total_recycled = 0
-total_discarded = 0
-cumulative_uses = 0
+# Products in circulation (repairs keep them going)
+products_in_service = starting_units
+products_lost = 0  # Only from non-returns
 
-for cycle in range(1, max_cycles + 2):  # +1 to show final end state
-    if cycle == 1:
-        # All units start fresh
+# Material/parts tracking (as % of original material)
+original_material_pct = 100  # Start with 100% original parts
+new_parts_added_pct = 0  # Cumulative new parts added through repairs
+parts_recycled_pct = 0  # Old parts sent to recycling
+parts_discarded_pct = 0  # Old parts discarded (non-recyclable)
+
+# Estimate: Grade B refurb replaces ~20% of parts, Grade A replaces ~5%
+parts_replaced_grade_a = 0.05  # 5% parts refreshed in Grade A
+parts_replaced_grade_b = 0.20  # 20% parts replaced in Grade B
+recyclable_fraction = 0.60  # 60% of replaced parts can be recycled
+
+for cycle in range(0, max_cycles + 1):
+    if cycle == 0:
         lifecycle_data.append({
-            "Cycle": f"Start",
-            "In Circulation": starting_units,
-            "Recycled (Cumulative)": 0,
-            "Lost/Discarded (Cumulative)": 0,
-            "Total Uses": 0,
+            "Cycle": "New",
+            "Products in Service": products_in_service,
+            "Products Lost": products_lost,
+            "Original Material %": original_material_pct,
+            "New Parts Added %": new_parts_added_pct,
+            "Parts Recycled %": parts_recycled_pct,
+            "Parts Discarded %": parts_discarded_pct,
         })
+    else:
+        # Products: some don't return (lost), rest continue
+        returned = products_in_service * return_rate
+        not_returned = products_in_service * (1 - return_rate)
+        products_lost += not_returned
 
-    # After each cycle, apply return rate and grade distribution
-    if cycle <= max_cycles and units_in_circulation > 0:
-        cumulative_uses += units_in_circulation
+        # Of returned products:
+        grade_a_units = returned * grade_a_pct
+        grade_b_units = returned * grade_b_pct
+        grade_c_units = returned * grade_c_pct
 
-        # Units that return
-        returned = units_in_circulation * return_rate
-        not_returned = units_in_circulation * (1 - return_rate)
-        total_discarded += not_returned  # Lost units
+        # Grade C products are fully scrapped - materials recycled
+        products_lost += grade_c_units  # These products don't continue
 
-        # Of returned, grade distribution
-        grade_a_units = returned * grade_a_pct  # Continue to next cycle
-        grade_b_units = returned * grade_b_pct  # Refurb and continue
-        grade_c_units = returned * grade_c_pct  # Scrapped/recycled
+        # Products continuing (repaired)
+        products_in_service = grade_a_units + grade_b_units
 
-        # Grade C goes to recycling
-        total_recycled += grade_c_units
+        # Material flow from repairs
+        # Grade A: minor refresh (5% parts)
+        parts_from_a = grade_a_units / starting_units * parts_replaced_grade_a * 100
+        # Grade B: significant repair (20% parts)
+        parts_from_b = grade_b_units / starting_units * parts_replaced_grade_b * 100
+        # Grade C: 100% of materials from scrapped units
+        parts_from_c = grade_c_units / starting_units * 100
 
-        # Units continuing to next cycle
-        units_in_circulation = grade_a_units + grade_b_units
+        total_parts_replaced = parts_from_a + parts_from_b + parts_from_c
+
+        # Old parts: some recycled, some discarded
+        parts_recycled_pct += total_parts_replaced * recyclable_fraction
+        parts_discarded_pct += total_parts_replaced * (1 - recyclable_fraction)
+
+        # New parts added to keep products running
+        new_parts_added_pct += parts_from_a + parts_from_b
+
+        # Original material decreases as parts are replaced
+        original_material_pct = max(0, 100 - new_parts_added_pct)
 
         lifecycle_data.append({
-            "Cycle": f"After Cycle {cycle}",
-            "In Circulation": units_in_circulation,
-            "Recycled (Cumulative)": total_recycled,
-            "Lost/Discarded (Cumulative)": total_discarded,
-            "Total Uses": cumulative_uses,
+            "Cycle": f"Cycle {cycle}",
+            "Products in Service": products_in_service,
+            "Products Lost": products_lost,
+            "Original Material %": original_material_pct,
+            "New Parts Added %": new_parts_added_pct,
+            "Parts Recycled %": parts_recycled_pct,
+            "Parts Discarded %": parts_discarded_pct,
         })
-
-# Final state - all remaining units go to recycling
-total_recycled += units_in_circulation
-lifecycle_data.append({
-    "Cycle": "End of Life",
-    "In Circulation": 0,
-    "Recycled (Cumulative)": total_recycled,
-    "Lost/Discarded (Cumulative)": total_discarded,
-    "Total Uses": cumulative_uses,
-})
 
 lifecycle_df = pd.DataFrame(lifecycle_data)
 
 lifecycle_col1, lifecycle_col2 = st.columns(2)
 
 with lifecycle_col1:
-    st.subheader("Product Survival Through Cycles")
+    st.subheader("Products in Service")
 
-    fig_lifecycle = go.Figure()
+    fig_products = go.Figure()
 
-    # Stacked area: In circulation + Recycled + Discarded = 100
-    fig_lifecycle.add_trace(go.Scatter(
+    # Products still in service
+    fig_products.add_trace(go.Bar(
         x=lifecycle_df["Cycle"],
-        y=lifecycle_df["In Circulation"],
-        name="Still In Use",
-        mode="lines+markers",
-        fill="tozeroy",
-        line=dict(color="#2ecc71", width=2),
-        marker=dict(size=8),
+        y=lifecycle_df["Products in Service"],
+        name="In Service",
+        marker_color="#2ecc71",
+        text=[f"{v:.0f}" for v in lifecycle_df["Products in Service"]],
+        textposition="outside",
     ))
 
-    fig_lifecycle.add_trace(go.Scatter(
+    # Products lost (stacked)
+    fig_products.add_trace(go.Bar(
         x=lifecycle_df["Cycle"],
-        y=lifecycle_df["Recycled (Cumulative)"],
-        name="Recycled",
-        mode="lines+markers",
-        line=dict(color="#3498db", width=2),
-        marker=dict(size=8),
+        y=lifecycle_df["Products Lost"],
+        name="Lost (non-returns + scrap)",
+        marker_color="#e74c3c",
+        text=[f"{v:.0f}" if v > 0 else "" for v in lifecycle_df["Products Lost"]],
+        textposition="outside",
     ))
 
-    fig_lifecycle.add_trace(go.Scatter(
-        x=lifecycle_df["Cycle"],
-        y=lifecycle_df["Lost/Discarded (Cumulative)"],
-        name="Lost/Discarded",
-        mode="lines+markers",
-        line=dict(color="#e74c3c", width=2),
-        marker=dict(size=8),
-    ))
-
-    fig_lifecycle.update_layout(
-        yaxis_title="Number of Products (out of 100)",
-        hovermode="x unified",
+    fig_products.update_layout(
+        barmode="group",
+        yaxis_title="Number of Products",
         legend=dict(orientation="h", yanchor="bottom", y=1.02),
     )
 
-    st.plotly_chart(fig_lifecycle, width="stretch")
+    st.plotly_chart(fig_products, width="stretch")
+
+    final_in_service = lifecycle_df.iloc[-1]["Products in Service"]
+    final_lost = lifecycle_df.iloc[-1]["Products Lost"]
+    st.markdown(f"After {max_cycles} cycles: **{final_in_service:.0f}** products still serviceable, **{final_lost:.0f}** lost")
 
 with lifecycle_col2:
-    st.subheader("End-of-Life Breakdown")
+    st.subheader("Material Composition Over Time")
 
-    # Pie chart showing final fate of all products
-    eol_data = {
-        "Fate": ["Recycled", "Lost/Discarded"],
-        "Units": [total_recycled, total_discarded],
-        "Color": ["#3498db", "#e74c3c"],
-    }
+    fig_materials = go.Figure()
 
-    fig_eol = go.Figure(data=[go.Pie(
-        labels=eol_data["Fate"],
-        values=eol_data["Units"],
-        marker_colors=eol_data["Color"],
-        hole=0.4,
-        textinfo="label+percent",
-        textposition="outside",
-    )])
+    # Stacked area showing material composition
+    fig_materials.add_trace(go.Scatter(
+        x=lifecycle_df["Cycle"],
+        y=lifecycle_df["Original Material %"],
+        name="Original Parts",
+        mode="lines",
+        fill="tozeroy",
+        line=dict(color="#3498db", width=0),
+        fillcolor="rgba(52, 152, 219, 0.7)",
+    ))
 
-    fig_eol.update_layout(
-        showlegend=False,
-        annotations=[dict(text=f"{total_recycled:.0f}%<br>recovered", x=0.5, y=0.5, font_size=14, showarrow=False)],
+    fig_materials.add_trace(go.Scatter(
+        x=lifecycle_df["Cycle"],
+        y=lifecycle_df["Original Material %"] + lifecycle_df["New Parts Added %"],
+        name="Replacement Parts",
+        mode="lines",
+        fill="tonexty",
+        line=dict(color="#2ecc71", width=0),
+        fillcolor="rgba(46, 204, 113, 0.7)",
+    ))
+
+    fig_materials.update_layout(
+        yaxis_title="Material Composition (%)",
+        yaxis_range=[0, 120],
+        legend=dict(orientation="h", yanchor="bottom", y=1.02),
+        hovermode="x unified",
     )
 
-    st.plotly_chart(fig_eol, width="stretch")
+    st.plotly_chart(fig_materials, width="stretch")
 
-    # Summary stats
-    recovery_rate = total_recycled / starting_units * 100
-    avg_uses_per_product = cumulative_uses / starting_units
+    final_original = lifecycle_df.iloc[-1]["Original Material %"]
+    final_new = lifecycle_df.iloc[-1]["New Parts Added %"]
+    st.markdown(f"After {max_cycles} cycles: **{final_original:.0f}%** original parts, **{final_new:.0f}%** replacement parts")
 
-    st.markdown(f"""
-    **Lifecycle Summary (100 products):**
-    - Total uses generated: **{cumulative_uses:.0f}** ({avg_uses_per_product:.1f}x per product)
-    - Products recycled: **{total_recycled:.0f}** ({recovery_rate:.0f}%)
-    - Products lost/discarded: **{total_discarded:.0f}** ({100-recovery_rate:.0f}%)
+# Material flow summary
+st.subheader("Material Flow Summary")
 
-    *Lost products = non-returns + Grade C scrap not recovered*
-    """)
+flow_col1, flow_col2, flow_col3 = st.columns(3)
+
+final_recycled = lifecycle_df.iloc[-1]["Parts Recycled %"]
+final_discarded = lifecycle_df.iloc[-1]["Parts Discarded %"]
+
+with flow_col1:
+    st.metric(
+        "Parts Recycled",
+        f"{final_recycled:.0f}%",
+        help="Old parts sent for recycling during repairs"
+    )
+
+with flow_col2:
+    st.metric(
+        "Parts Discarded",
+        f"{final_discarded:.0f}%",
+        help="Non-recyclable parts disposed"
+    )
+
+with flow_col3:
+    circularity = final_recycled / (final_recycled + final_discarded) * 100 if (final_recycled + final_discarded) > 0 else 0
+    st.metric(
+        "Material Circularity",
+        f"{circularity:.0f}%",
+        help="% of replaced parts that were recycled"
+    )
 
 # ============================================================
 # SECTION 6: CYCLE SENSITIVITY
