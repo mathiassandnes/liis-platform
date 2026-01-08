@@ -763,10 +763,164 @@ with cycle_col2:
     st.plotly_chart(fig_grades, width="stretch")
 
 # ============================================================
-# SECTION 5: SENSITIVITY ANALYSIS
+# SECTION 5: PRODUCT LIFECYCLE - ATTRITION OVER CYCLES
 # ============================================================
 st.markdown("---")
-st.header("Sensitivity: What Drives Per-Product Profitability?")
+st.header("Product Lifecycle: From New to End-of-Life")
+
+st.markdown("""
+Track what happens to **100 products** as they flow through multiple use cycles.
+Each cycle, some products are lost to non-returns or scrapping.
+""")
+
+# Simulate product flow through cycles
+lifecycle_data = []
+starting_units = 100
+
+units_in_circulation = starting_units
+total_recycled = 0
+total_discarded = 0
+cumulative_uses = 0
+
+for cycle in range(1, max_cycles + 2):  # +1 to show final end state
+    if cycle == 1:
+        # All units start fresh
+        lifecycle_data.append({
+            "Cycle": f"Start",
+            "In Circulation": starting_units,
+            "Recycled (Cumulative)": 0,
+            "Lost/Discarded (Cumulative)": 0,
+            "Total Uses": 0,
+        })
+
+    # After each cycle, apply return rate and grade distribution
+    if cycle <= max_cycles and units_in_circulation > 0:
+        cumulative_uses += units_in_circulation
+
+        # Units that return
+        returned = units_in_circulation * return_rate
+        not_returned = units_in_circulation * (1 - return_rate)
+        total_discarded += not_returned  # Lost units
+
+        # Of returned, grade distribution
+        grade_a_units = returned * grade_a_pct  # Continue to next cycle
+        grade_b_units = returned * grade_b_pct  # Refurb and continue
+        grade_c_units = returned * grade_c_pct  # Scrapped/recycled
+
+        # Grade C goes to recycling
+        total_recycled += grade_c_units
+
+        # Units continuing to next cycle
+        units_in_circulation = grade_a_units + grade_b_units
+
+        lifecycle_data.append({
+            "Cycle": f"After Cycle {cycle}",
+            "In Circulation": units_in_circulation,
+            "Recycled (Cumulative)": total_recycled,
+            "Lost/Discarded (Cumulative)": total_discarded,
+            "Total Uses": cumulative_uses,
+        })
+
+# Final state - all remaining units go to recycling
+total_recycled += units_in_circulation
+lifecycle_data.append({
+    "Cycle": "End of Life",
+    "In Circulation": 0,
+    "Recycled (Cumulative)": total_recycled,
+    "Lost/Discarded (Cumulative)": total_discarded,
+    "Total Uses": cumulative_uses,
+})
+
+lifecycle_df = pd.DataFrame(lifecycle_data)
+
+lifecycle_col1, lifecycle_col2 = st.columns(2)
+
+with lifecycle_col1:
+    st.subheader("Product Survival Through Cycles")
+
+    fig_lifecycle = go.Figure()
+
+    # Stacked area: In circulation + Recycled + Discarded = 100
+    fig_lifecycle.add_trace(go.Scatter(
+        x=lifecycle_df["Cycle"],
+        y=lifecycle_df["In Circulation"],
+        name="Still In Use",
+        mode="lines+markers",
+        fill="tozeroy",
+        line=dict(color="#2ecc71", width=2),
+        marker=dict(size=8),
+    ))
+
+    fig_lifecycle.add_trace(go.Scatter(
+        x=lifecycle_df["Cycle"],
+        y=lifecycle_df["Recycled (Cumulative)"],
+        name="Recycled",
+        mode="lines+markers",
+        line=dict(color="#3498db", width=2),
+        marker=dict(size=8),
+    ))
+
+    fig_lifecycle.add_trace(go.Scatter(
+        x=lifecycle_df["Cycle"],
+        y=lifecycle_df["Lost/Discarded (Cumulative)"],
+        name="Lost/Discarded",
+        mode="lines+markers",
+        line=dict(color="#e74c3c", width=2),
+        marker=dict(size=8),
+    ))
+
+    fig_lifecycle.update_layout(
+        yaxis_title="Number of Products (out of 100)",
+        hovermode="x unified",
+        legend=dict(orientation="h", yanchor="bottom", y=1.02),
+    )
+
+    st.plotly_chart(fig_lifecycle, width="stretch")
+
+with lifecycle_col2:
+    st.subheader("End-of-Life Breakdown")
+
+    # Pie chart showing final fate of all products
+    eol_data = {
+        "Fate": ["Recycled", "Lost/Discarded"],
+        "Units": [total_recycled, total_discarded],
+        "Color": ["#3498db", "#e74c3c"],
+    }
+
+    fig_eol = go.Figure(data=[go.Pie(
+        labels=eol_data["Fate"],
+        values=eol_data["Units"],
+        marker_colors=eol_data["Color"],
+        hole=0.4,
+        textinfo="label+percent",
+        textposition="outside",
+    )])
+
+    fig_eol.update_layout(
+        showlegend=False,
+        annotations=[dict(text=f"{total_recycled:.0f}%<br>recovered", x=0.5, y=0.5, font_size=14, showarrow=False)],
+    )
+
+    st.plotly_chart(fig_eol, width="stretch")
+
+    # Summary stats
+    recovery_rate = total_recycled / starting_units * 100
+    avg_uses_per_product = cumulative_uses / starting_units
+
+    st.markdown(f"""
+    **Lifecycle Summary (100 products):**
+    - Total uses generated: **{cumulative_uses:.0f}** ({avg_uses_per_product:.1f}x per product)
+    - Products recycled: **{total_recycled:.0f}** ({recovery_rate:.0f}%)
+    - Products lost/discarded: **{total_discarded:.0f}** ({100-recovery_rate:.0f}%)
+
+    *Lost products = non-returns + Grade C scrap not recovered*
+    """)
+
+# ============================================================
+# SECTION 6: CYCLE SENSITIVITY
+# ============================================================
+st.markdown("---")
+st.header("Sensitivity: Impact of Reuse Cycles")
 
 st.markdown("How does changing the number of reuse cycles affect the circular advantage?")
 
@@ -853,7 +1007,7 @@ st.markdown(f"""
 """)
 
 # ============================================================
-# SECTION 6: PRICING SENSITIVITY
+# SECTION 7: PRICING SENSITIVITY
 # ============================================================
 st.markdown("---")
 st.header("Pricing Analysis: Finding the Sweet Spot")
