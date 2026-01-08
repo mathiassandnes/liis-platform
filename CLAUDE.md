@@ -2,133 +2,164 @@
 
 ## Project Context
 
-This is a circular economy simulator for LiiS.com, a Norwegian children's product rental platform. The simulator evaluates how product configurations affect profitability and environmental impact.
+This is a circular economy simulator for LiiS.com, a Norwegian children's product rental platform. The simulator evaluates how product configurations affect profitability and environmental impact using the CTI (Circular Transition Indicators) framework.
 
-## Key Terminology
+**Live Dashboard:** Deploy via Streamlit Cloud from this repo.
+
+## Architecture
+
+```
+simulator/
+├── app.py                 # Main Streamlit dashboard (single file)
+├── products/
+│   ├── besafe/config.yaml # BeSafe iZi Turn car seat (€669 retail)
+│   └── hamax/config.yaml  # Hamax Outback trailer (€999 retail)
+├── .streamlit/config.toml # Dark theme config
+├── requirements.txt       # Python dependencies
+└── .claude/skills/        # Claude skills for common tasks
+```
+
+## Key Concepts
 
 | Term | Definition |
 |------|------------|
-| **CTI** | Circular Transition Indicators - WBCSD framework for measuring circularity |
-| **EoLRR** | End-of-Life Recovery Rate - % of distributed products recovered for reuse |
-| **PRI** | Primary Resource Input - % of supply requiring virgin materials |
-| **Lifetime Extension** | Ratio of actual use to design lifetime |
-| **Grade A/B/C** | Product condition grades (A=reusable, B=refurbish, C=scrap) |
+| **EoLRR** | End-of-Life Recovery Rate = Return Rate × (Grade A% + Grade B%) |
+| **Grade A** | Products needing only wash + inspect |
+| **Grade B** | Products needing parts replacement |
+| **Grade C** | Products scrapped (materials recycled) |
+| **Circular Model** | 1 product reused N cycles (refurb between cycles) |
+| **Linear Model** | N products, each used once |
 
-## Consortium Partners
+## Dashboard Sections
 
-- **BeSafe**: Car seat manufacturer (bilseter)
-- **Hamax**: Bicycle trailer manufacturer
-- **Lundebygruppen**: Refurbishment facility
-- **LiiS.com**: Platform operator (us)
+1. **Product Header** - Image, retail price, lease vs buy comparison
+2. **Key Metrics** - EoLRR, unit costs, revenue per customer
+3. **Manufacturing Cost Breakdown** - BOM waterfall, recycled content sliders
+4. **Per-Product Economics** - Profit over multiple cycles, cost amortization
+5. **Cost Breakdown by Cycle** - Manufacturing vs refurb costs per cycle
+6. **Product & Material Lifecycle** - Products in service, material flow
+7. **Cycle Sensitivity** - Profit advantage by number of cycles
+8. **Pricing Analysis** - Profit vs monthly price, customer value
 
-## Product Config Structure
+## Sidebar Controls (Simplified)
 
-All product data lives in `products/{name}/config.yaml`. Key sections:
+```
+💰 Pricing
+├── Monthly Lease Price (€10-60)
+
+♻️ Circularity
+├── Return Rate (50-100%)
+├── Products Needing Repair (5-50%)
+
+💵 Costs
+├── Manufacturing Cost (€50-250)
+├── Avg. Refurbishment Cost (€10-80)
+├── Logistics per cycle (€5-40)
+```
+
+## Product Config Schema
 
 ```yaml
-product:      # Name, category, description
-design:       # Lifetime, cycles, durability specs
-costs:        # Manufacturing, refurbishment by grade, logistics
-cti_parameters:  # Target metrics
-return_assumptions:  # Return rate, grade distribution
-environmental:  # CO2 data
+product:
+  name: "Product Name"
+  retail_price: 669           # EUR - actual market price
+  image_url: "https://..."    # Product image for dashboard
+  features: [...]             # Key selling points
+
+design:
+  lifetime_years: 12          # Physical design life
+  use_cycle_years: 4          # Typical use per family
+  max_cycles: 3               # Target reuse cycles
+
+costs:
+  manufacturing_unit_cost: 100
+  refurbishment:
+    grade_a: 11               # Wash + inspect
+    grade_b: 44               # Parts replacement
+    grade_c: 6                # Disassembly
+  logistics:
+    delivery: 8
+    return: 7
+
+materials:                    # Bill of Materials (optional)
+  bom:
+    component_name:
+      weight_kg: 5.2
+      virgin_cost_per_kg: 3.50
+      recycled_cost_per_kg: 2.80
+      recycled_content_pct: 0.0
+      recyclable: true
+
+return_assumptions:
+  return_rate: 0.90
+  grade_distribution:
+    a: 0.80
+    b: 0.15
+    c: 0.05
 ```
 
-## Working With This Repo
-
-### Running the Dashboard
-
-The main entry point is the Streamlit dashboard:
-
-```bash
-streamlit run app.py
-```
-
-This opens an interactive browser app with:
-- Product selector
-- Sliders for return rate, grade distribution, lease price
-- Live-updating CTI metrics and P&L charts
-- Sensitivity analysis visualization
-
-### Reading Product Configs
-
-```python
-import yaml
-from pathlib import Path
-
-def load_product(name: str) -> dict:
-    config_path = Path(f"products/{name}/config.yaml")
-    return yaml.safe_load(config_path.read_text())
-```
-
-### CTI Calculations
-
-**EoLRR** (most important):
-```python
-eolrr = return_rate * (grade_a_pct + grade_b_pct)
-# Example: 0.80 * (0.70 + 0.20) = 0.72 (72%)
-```
-
-**Blended Cost**:
-```python
-new_units = monthly_demand
-refurb_units = distributed_units * eolrr / months_until_return
-blended_cost = (new_units * mfg_cost + refurb_units * avg_refurb_cost) / total_units
-```
-
-**Lifetime Extension**:
-```python
-lifetime_extension = cycles_achieved * years_per_cycle / design_lifetime
-# Example: 3 * 4 / 12 = 1.0x (full design life extracted)
-```
-
-### Interactive Exploration
-
-Use the Streamlit dashboard (`streamlit run app.py`) for:
-
-1. **Sensitivity analysis** - adjust sliders to see how parameters affect metrics
-2. **Product comparison** - switch between products in the dropdown
-3. **P&L visualization** - charts update live as you change inputs
-
-## Available Skills
-
-| Skill | Usage | Purpose |
-|-------|-------|---------|
-| `/analyze-product` | `/analyze-product besafe` | CTI analysis for single product |
-| `/compare-products` | `/compare-products besafe hamax` | Side-by-side comparison |
-| `/add-product` | `/add-product stokke` | Create new product config |
-
-## Code Style
-
-- Python 3.11+
-- Type hints required
-- Use `pathlib` for file paths
-- YAML for configs, Markdown for reports
-- Keep calculations transparent (show formulas in reports)
-
-## Common Tasks
+## Common Development Tasks
 
 ### Add a new product
 1. Copy `products/besafe/config.yaml` as template
-2. Update all values for the new product
-3. Run `/analyze-product {name}` to validate
+2. Research actual retail price and product image URL
+3. Update all values for the new product
+4. Test in dashboard by selecting from dropdown
 
-### Update CTI targets
-Edit the `cti_parameters` section in the product config. Recalculate reports.
+### Add a new chart/section
+1. Find appropriate section in `app.py` (sections numbered 1-7)
+2. Add new section with header and charts
+3. Use existing patterns: `go.Figure()`, `st.columns()`, `st.metric()`
+4. Follow dark theme colors: green=#2ecc71, red=#e74c3c, blue=#3498db
 
-### Generate grant documentation
-Use `/generate-report` with `--format grant` (when implemented) for Innovation Norway-aligned output.
+### Modify sliders
+1. Sliders defined in "SIDEBAR CONTROLS" section (~line 115)
+2. Group by category: Pricing, Circularity, Costs
+3. Use `format="€%d"` for currency, `format="%d%%"` for percentages
+4. Connect slider value to calculations in "Derived values" section
 
-## Data Sources
+### Update calculations
+Key formulas in app.py:
+```python
+eolrr = return_rate * (grade_a_pct + grade_b_pct)
+new_unit_cost = mfg_cost + logistics
+refurb_unit_cost = avg_refurb_cost + logistics
+revenue_per_customer = lease_price * lease_term
+```
 
-- Manufacturing costs: From BeSafe/Hamax engineering
-- Refurbishment costs: From Lundebygruppen operations
-- Return rates: From LiiS platform data (Parkdressen pilot: ~78%)
-- CO2 data: Industry lifecycle assessments
+## Deployment
 
-## Important Assumptions
+**Streamlit Cloud (recommended):**
+1. Go to share.streamlit.io
+2. Connect GitHub repo (must be public or grant org access)
+3. Deploy `app.py` from `main` branch
 
-1. **Return timing**: Products return after one use cycle (4 years for bilseat)
-2. **Grade distribution**: Based on Parkdressen pilot data, adjusted for product type
-3. **Refurbishment capacity**: Assumes Lundebygruppen can handle volume
-4. **Safety certification**: BeSafe products require re-certification (included in Grade B cost)
+**Local:**
+```bash
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+## Tech Stack
+
+- **Streamlit** - Dashboard framework
+- **Plotly** - Interactive charts (dark theme: `plotly_dark`)
+- **Pandas** - Data manipulation
+- **PyYAML** - Config file parsing
+
+## Design Principles
+
+1. **Per-product focus** - Show economics for single product over its lifecycle
+2. **Circular vs Linear** - Always compare both models
+3. **Interactive exploration** - Sliders update all charts in real-time
+4. **Dark theme** - Professional appearance, easier on eyes
+5. **Real data** - Use actual retail prices and product images
+
+## Files to Know
+
+| File | Purpose | When to Edit |
+|------|---------|--------------|
+| `app.py` | All dashboard code | Adding features, charts, sliders |
+| `products/*/config.yaml` | Product data | Adding products, updating costs |
+| `.streamlit/config.toml` | Theme settings | Changing colors |
+| `requirements.txt` | Dependencies | Adding Python packages |
