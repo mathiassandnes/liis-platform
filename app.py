@@ -132,27 +132,29 @@ lease_price = st.sidebar.slider(
 st.sidebar.markdown("---")
 st.sidebar.header("♻️ Circularity")
 
-return_rate = st.sidebar.slider(
+return_rate_pct = st.sidebar.slider(
     "Return Rate",
-    min_value=0.50,
-    max_value=1.00,
-    value=config["return_assumptions"]["return_rate"],
-    step=0.05,
-    format="%.0f%%",
+    min_value=50,
+    max_value=100,
+    value=int(config["return_assumptions"]["return_rate"] * 100),
+    step=5,
+    format="%d%%",
     help="% of products returned at end of lease",
 )
+return_rate = return_rate_pct / 100
 
 # Simplified: What % of returned products need significant repair?
 default_refurb_pct = config["return_assumptions"]["grade_distribution"]["b"] + config["return_assumptions"]["grade_distribution"].get("c", 0.05)
-refurb_needed_pct = st.sidebar.slider(
+refurb_needed_pct_slider = st.sidebar.slider(
     "Products Needing Repair",
-    min_value=0.05,
-    max_value=0.50,
-    value=min(0.50, default_refurb_pct),
-    step=0.05,
-    format="%.0f%%",
-    help="% of returns that need parts replacement (rest just need cleaning)",
+    min_value=5,
+    max_value=50,
+    value=int(min(50, default_refurb_pct * 100)),
+    step=5,
+    format="%d%%",
+    help="% of returns needing parts replacement (rest just need cleaning)",
 )
+refurb_needed_pct = refurb_needed_pct_slider / 100
 
 # Derive grade distribution from single slider
 grade_a_pct = 1.0 - refurb_needed_pct - 0.05  # 5% always scrap
