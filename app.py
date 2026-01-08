@@ -170,6 +170,46 @@ customers_per_month = st.sidebar.slider(
     help="Monthly customer acquisition rate",
 )
 
+# Cost sliders
+st.sidebar.markdown("---")
+st.sidebar.header("Cost Parameters")
+
+mfg_cost = st.sidebar.slider(
+    "Manufacturing Cost (EUR)",
+    min_value=50,
+    max_value=200,
+    value=config["costs"]["manufacturing_unit_cost"],
+    step=5,
+    help="Cost to manufacture a new unit",
+)
+
+refurb_a = st.sidebar.slider(
+    "Refurb Cost - Grade A (EUR)",
+    min_value=5,
+    max_value=50,
+    value=config["costs"]["refurbishment"]["grade_a"],
+    step=1,
+    help="Wash + inspect only",
+)
+
+refurb_b = st.sidebar.slider(
+    "Refurb Cost - Grade B (EUR)",
+    min_value=20,
+    max_value=100,
+    value=config["costs"]["refurbishment"]["grade_b"],
+    step=5,
+    help="Parts replacement + labor",
+)
+
+logistics = st.sidebar.slider(
+    "Logistics Cost (EUR)",
+    min_value=5,
+    max_value=40,
+    value=config["costs"]["logistics"]["delivery"] + config["costs"]["logistics"]["return"],
+    step=1,
+    help="Delivery + return shipping",
+)
+
 # ============================================================
 # PRODUCT HEADER (uses slider values)
 # ============================================================
@@ -214,12 +254,6 @@ with header_col2:
                          help="Premium for flexibility and circularity")
 
 st.markdown("---")
-
-# Derived values
-mfg_cost = config["costs"]["manufacturing_unit_cost"]
-refurb_a = config["costs"]["refurbishment"]["grade_a"]
-refurb_b = config["costs"]["refurbishment"]["grade_b"]
-logistics = config["costs"]["logistics"]["delivery"] + config["costs"]["logistics"]["return"]
 
 # Calculate EoLRR and average refurb cost
 eolrr = return_rate * (grade_a_pct + grade_b_pct)
