@@ -419,240 +419,269 @@ else:
     st.info("Detailed cost breakdown not available for this product. Add `materials`, `labor`, and `overhead` sections to the config.")
 
 # ============================================================
-# SECTION 3: PROFIT OVER TIME (Main Chart)
+# SECTION 3: PER-PRODUCT ECONOMICS (Main Chart)
 # ============================================================
 st.markdown("---")
-st.header("Cumulative Profit: Linear vs Circular Model")
+st.header("Per-Product Economics: Single Unit Over Multiple Cycles")
 
-def simulate_models(eolrr_val, avg_refurb, customers_pm, months=72):
-    """
-    Simulate profit over time for Linear vs Circular models.
+st.markdown("""
+**How to read this:** Track a single product through its lifetime. In the circular model,
+higher upfront manufacturing cost is offset by reuse - each additional cycle only costs refurbishment.
+""")
 
-    Linear: Every customer gets a NEW unit (always pay full manufacturing cost)
-    Circular: After first cycle, use REFURBISHED units where available (lower cost)
-    """
-    results = []
+# Calculate per-product economics over multiple use cycles
+max_cycles = config["design"]["max_cycles"]
+design_lifetime = config["design"]["lifetime_years"]
+use_cycle_years = config["design"]["use_cycle_years"]
 
-    linear_cum_profit = 0
-    circular_cum_profit = 0
+# Build per-product data
+product_data = []
 
-    # For circular: track when units become available for refurb
-    units_deployed_history = {}
-    refurb_inventory = 0.0
+# Track cumulative values for ONE product
+circular_cum_cost = 0
+circular_cum_revenue = 0
+circular_cum_profit = 0
 
-    for month in range(1, months + 1):
-        new_customers = customers_pm
+linear_cum_cost = 0
+linear_cum_revenue = 0
+linear_cum_profit = 0
 
-        # === LINEAR MODEL ===
-        # Every customer gets a new unit, always
-        linear_cost = new_customers * new_unit_cost
-        linear_revenue = new_customers * revenue_per_customer
-        linear_profit = linear_revenue - linear_cost
-        linear_cum_profit += linear_profit
+for cycle in range(1, max_cycles + 1):
+    # === CIRCULAR MODEL (one product, multiple cycles) ===
+    if cycle == 1:
+        cycle_cost = new_unit_cost  # First cycle: full manufacturing
+    else:
+        # Probability of successful return and refurb
+        cycle_cost = refurb_unit_cost  # Subsequent cycles: just refurbishment
 
-        # === CIRCULAR MODEL ===
-        # Check if units from lease_term months ago are returning
-        returning_month = month - lease_term
-        if returning_month > 0 and returning_month in units_deployed_history:
-            returning_units = units_deployed_history[returning_month]
-            recovered = returning_units * eolrr_val
-            refurb_inventory += recovered
+    circular_cum_cost += cycle_cost
+    circular_cum_revenue += revenue_per_customer
+    circular_cum_profit = circular_cum_revenue - circular_cum_cost
 
-        # Fulfill demand: use refurbished first, then new
-        refurb_used = min(new_customers, refurb_inventory)
-        new_needed = new_customers - refurb_used
-        refurb_inventory -= refurb_used
+    # === LINEAR MODEL (new product each cycle) ===
+    linear_cum_cost += new_unit_cost
+    linear_cum_revenue += revenue_per_customer
+    linear_cum_profit = linear_cum_revenue - linear_cum_cost
 
-        # Track deployment for future returns
-        units_deployed_history[month] = new_customers
+    # Cost per use (amortized)
+    circular_cost_per_use = circular_cum_cost / cycle
+    linear_cost_per_use = new_unit_cost  # Always the same
 
-        # Calculate circular costs
-        circular_cost = (new_needed * new_unit_cost) + (refurb_used * refurb_unit_cost)
-        circular_revenue = new_customers * revenue_per_customer
-        circular_profit = circular_revenue - circular_cost
-        circular_cum_profit += circular_profit
+    product_data.append({
+        "Cycle": cycle,
+        "Cycle Label": f"Cycle {cycle}",
+        "Years": cycle * use_cycle_years,
+        # Circular
+        "Circular: Cycle Cost": cycle_cost,
+        "Circular: Cumulative Cost": circular_cum_cost,
+        "Circular: Cumulative Revenue": circular_cum_revenue,
+        "Circular: Cumulative Profit": circular_cum_profit,
+        "Circular: Cost per Use": circular_cost_per_use,
+        # Linear (equivalent # of products)
+        "Linear: Cumulative Cost": linear_cum_cost,
+        "Linear: Cumulative Revenue": linear_cum_revenue,
+        "Linear: Cumulative Profit": linear_cum_profit,
+        "Linear: Cost per Use": linear_cost_per_use,
+    })
 
-        # Calculate blended cost this month
-        if new_customers > 0:
-            blended_cost = circular_cost / new_customers
-        else:
-            blended_cost = new_unit_cost
+df_product = pd.DataFrame(product_data)
 
-        results.append({
-            "Month": month,
-            "Linear Model": linear_cum_profit,
-            "Circular Model": circular_cum_profit,
-            "Refurb Inventory": refurb_inventory,
-            "Refurb Used %": (refurb_used / new_customers * 100) if new_customers > 0 else 0,
-            "Blended Cost": blended_cost,
-        })
+# Create two columns for charts
+chart_col1, chart_col2 = st.columns(2)
 
-    return pd.DataFrame(results)
+with chart_col1:
+    st.subheader("Cumulative Profit per Product")
 
-# Run simulation for current settings
-df_current = simulate_models(eolrr, avg_refurb_cost, customers_per_month)
+    fig_profit = go.Figure()
 
-# Run simulation for optimistic (85% EoLRR)
-df_optimistic = simulate_models(0.85, refurb_a * 0.8 + refurb_b * 0.2, customers_per_month)
+    # Circular model - cumulative profit
+    fig_profit.add_trace(go.Scatter(
+        x=df_product["Cycle"],
+        y=df_product["Circular: Cumulative Profit"],
+        name="Circular (1 product reused)",
+        mode="lines+markers",
+        line=dict(color="#2ecc71", width=3),
+        marker=dict(size=12),
+    ))
 
-# Run simulation for pessimistic (50% EoLRR)
-df_pessimistic = simulate_models(0.50, avg_refurb_cost, customers_per_month)
+    # Linear model - cumulative profit (need N products for N cycles)
+    fig_profit.add_trace(go.Scatter(
+        x=df_product["Cycle"],
+        y=df_product["Linear: Cumulative Profit"],
+        name="Linear (N new products)",
+        mode="lines+markers",
+        line=dict(color="#e74c3c", width=3),
+        marker=dict(size=12),
+    ))
 
-# Combine for plotting
-df_current["Scenario"] = "Current Settings"
-df_optimistic["Scenario"] = "Optimistic (85% EoLRR)"
-df_pessimistic["Scenario"] = "Pessimistic (50% EoLRR)"
-
-# Create line chart with all scenarios
-fig_profit = go.Figure()
-
-# Linear (same for all scenarios)
-fig_profit.add_trace(go.Scatter(
-    x=df_current["Month"],
-    y=df_current["Linear Model"],
-    name="Linear Model",
-    line=dict(color="#e74c3c", width=3),
-))
-
-# Circular scenarios
-fig_profit.add_trace(go.Scatter(
-    x=df_pessimistic["Month"],
-    y=df_pessimistic["Circular Model"],
-    name="Circular (50% EoLRR)",
-    line=dict(color="#f39c12", width=2, dash="dot"),
-))
-
-fig_profit.add_trace(go.Scatter(
-    x=df_current["Month"],
-    y=df_current["Circular Model"],
-    name=f"Circular ({eolrr:.0%} EoLRR)",
-    line=dict(color="#3498db", width=3),
-))
-
-fig_profit.add_trace(go.Scatter(
-    x=df_optimistic["Month"],
-    y=df_optimistic["Circular Model"],
-    name="Circular (85% EoLRR)",
-    line=dict(color="#2ecc71", width=2, dash="dot"),
-))
-
-# Add vertical line where returns begin
-fig_profit.add_vline(
-    x=lease_term,
-    line_dash="dash",
-    line_color="gray",
-    annotation_text=f"Returns begin (Month {lease_term})",
-    annotation_position="top",
-)
-
-fig_profit.update_layout(
-    title="Cumulative Profit Over Time",
-    xaxis_title="Month",
-    yaxis_title="Cumulative Profit (EUR)",
-    hovermode="x unified",
-    legend=dict(yanchor="top", y=0.99, xanchor="left", x=0.01),
-)
-
-st.plotly_chart(fig_profit, width="stretch")
-
-# Summary metrics
-summary_col1, summary_col2, summary_col3 = st.columns(3)
-final = df_current.iloc[-1]
-final_opt = df_optimistic.iloc[-1]
-
-with summary_col1:
-    linear_final = final["Linear Model"]
-    st.metric("Linear (6yr)", f"€{linear_final:,.0f}")
-
-with summary_col2:
-    circular_final = final["Circular Model"]
-    diff = circular_final - linear_final
-    st.metric(
-        f"Circular @ {eolrr:.0%} (6yr)",
-        f"€{circular_final:,.0f}",
-        delta=f"+€{diff:,.0f}" if diff > 0 else f"€{diff:,.0f}",
+    fig_profit.update_layout(
+        xaxis_title="Use Cycle",
+        yaxis_title="Cumulative Profit (EUR)",
+        hovermode="x unified",
+        legend=dict(yanchor="top", y=0.99, xanchor="left", x=0.01),
     )
 
-with summary_col3:
-    opt_final = final_opt["Circular Model"]
-    diff_opt = opt_final - linear_final
-    st.metric(
-        "Circular @ 85% (6yr)",
-        f"€{opt_final:,.0f}",
-        delta=f"+€{diff_opt:,.0f}",
+    st.plotly_chart(fig_profit, width="stretch")
+
+with chart_col2:
+    st.subheader("Cost per Use Cycle (Amortized)")
+
+    fig_cost = go.Figure()
+
+    # Circular: cost per use drops as product is reused
+    fig_cost.add_trace(go.Bar(
+        x=df_product["Cycle Label"],
+        y=df_product["Circular: Cost per Use"],
+        name="Circular (amortized)",
+        marker_color="#2ecc71",
+        text=[f"€{c:.0f}" for c in df_product["Circular: Cost per Use"]],
+        textposition="outside",
+    ))
+
+    # Linear: cost per use is always the same
+    fig_cost.add_trace(go.Bar(
+        x=df_product["Cycle Label"],
+        y=df_product["Linear: Cost per Use"],
+        name="Linear (always new)",
+        marker_color="#e74c3c",
+        text=[f"€{c:.0f}" for c in df_product["Linear: Cost per Use"]],
+        textposition="outside",
+    ))
+
+    fig_cost.update_layout(
+        xaxis_title="Use Cycle",
+        yaxis_title="Cost per Use (EUR)",
+        barmode="group",
+        legend=dict(yanchor="top", y=0.99, xanchor="left", x=0.01),
     )
 
-# ============================================================
-# SECTION 4: COST STRUCTURE OVER TIME
-# ============================================================
-st.markdown("---")
-st.header("Cost Structure Evolution")
-
-cost_col1, cost_col2 = st.columns(2)
-
-with cost_col1:
-    st.subheader("Blended Unit Cost Over Time")
-    fig_cost = px.line(
-        df_current,
-        x="Month",
-        y="Blended Cost",
-        title="How unit cost drops as refurb inventory builds",
-    )
-    fig_cost.add_hline(y=new_unit_cost, line_dash="dash", line_color="red",
-                       annotation_text=f"New unit: €{new_unit_cost:.0f}")
-    fig_cost.add_hline(y=refurb_unit_cost, line_dash="dash", line_color="green",
-                       annotation_text=f"Refurb unit: €{refurb_unit_cost:.0f}")
-    fig_cost.update_layout(yaxis_title="Cost per Unit (EUR)")
     st.plotly_chart(fig_cost, width="stretch")
 
-with cost_col2:
-    st.subheader("Refurbished Units Used (%)")
-    fig_refurb = px.area(
-        df_current,
-        x="Month",
-        y="Refurb Used %",
-        title="Percentage of demand fulfilled by refurbished units",
-    )
-    fig_refurb.update_layout(yaxis_title="% of Units from Refurb")
-    fig_refurb.add_vline(x=lease_term, line_dash="dash", line_color="gray")
-    st.plotly_chart(fig_refurb, width="stretch")
+# Summary table
+st.subheader("Per-Product Summary")
+
+summary_df = pd.DataFrame({
+    "Metric": [
+        "Products needed",
+        "Total cost",
+        f"Total revenue ({max_cycles} cycles)",
+        "Total profit",
+        "Profit margin",
+        "Cost per use cycle",
+    ],
+    "Circular Model": [
+        "1",
+        f"€{circular_cum_cost:.0f}",
+        f"€{circular_cum_revenue:.0f}",
+        f"€{circular_cum_profit:.0f}",
+        f"{circular_cum_profit/circular_cum_revenue*100:.0f}%",
+        f"€{circular_cum_cost/max_cycles:.0f}",
+    ],
+    "Linear Model": [
+        f"{max_cycles}",
+        f"€{linear_cum_cost:.0f}",
+        f"€{linear_cum_revenue:.0f}",
+        f"€{linear_cum_profit:.0f}",
+        f"{linear_cum_profit/linear_cum_revenue*100:.0f}%",
+        f"€{new_unit_cost:.0f}",
+    ],
+    "Advantage": [
+        f"{max_cycles - 1} fewer",
+        f"€{linear_cum_cost - circular_cum_cost:.0f} saved",
+        "Same",
+        f"+€{circular_cum_profit - linear_cum_profit:.0f}",
+        f"+{(circular_cum_profit/circular_cum_revenue - linear_cum_profit/linear_cum_revenue)*100:.0f}pp",
+        f"€{new_unit_cost - circular_cum_cost/max_cycles:.0f} less",
+    ],
+})
+
+st.dataframe(summary_df, width="stretch", hide_index=True)
+
+# Highlight the key insight
+profit_advantage = circular_cum_profit - linear_cum_profit
+cost_savings = linear_cum_cost - circular_cum_cost
+
+if profit_advantage > 0:
+    st.success(f"""
+    **Circular advantage:** By reusing 1 product for {max_cycles} cycles instead of buying {max_cycles} new ones:
+    - Save **€{cost_savings:.0f}** in costs ({cost_savings/linear_cum_cost*100:.0f}% reduction)
+    - Earn **€{profit_advantage:.0f}** more profit per product lifecycle
+    """)
 
 # ============================================================
-# SECTION 5: UNIT ECONOMICS
+# SECTION 4: COST PER CYCLE BREAKDOWN
 # ============================================================
 st.markdown("---")
-st.header("Unit Economics Comparison")
+st.header("Cost Breakdown by Cycle")
 
-econ_col1, econ_col2 = st.columns(2)
+cycle_col1, cycle_col2 = st.columns(2)
 
-with econ_col1:
-    st.subheader("Per-Customer Economics")
+with cycle_col1:
+    st.subheader("What You Pay Each Cycle")
 
-    # At steady state (after refurb kicks in)
-    steady_state_idx = min(lease_term + 12, len(df_current) - 1)
-    steady_blended = df_current.iloc[steady_state_idx]["Blended Cost"]
+    # Create stacked bar chart showing cost components per cycle
+    cycle_costs = []
+    for cycle in range(1, max_cycles + 1):
+        if cycle == 1:
+            cycle_costs.append({
+                "Cycle": f"Cycle {cycle}",
+                "Manufacturing": mfg_cost,
+                "Refurbishment": 0,
+                "Logistics": logistics,
+            })
+        else:
+            cycle_costs.append({
+                "Cycle": f"Cycle {cycle}",
+                "Manufacturing": 0,
+                "Refurbishment": avg_refurb_cost,
+                "Logistics": logistics,
+            })
 
-    econ_df = pd.DataFrame({
-        "Model": ["Linear", "Circular (Current)", "Circular (Steady State)"],
-        "Unit Cost": [new_unit_cost, new_unit_cost, steady_blended],
-        "Revenue": [revenue_per_customer, revenue_per_customer, revenue_per_customer],
-    })
-    econ_df["Margin"] = econ_df["Revenue"] - econ_df["Unit Cost"]
-    econ_df["Margin %"] = (econ_df["Margin"] / econ_df["Revenue"] * 100).round(1)
+    df_cycle_costs = pd.DataFrame(cycle_costs)
 
-    st.dataframe(
-        econ_df.style.format({
-            "Unit Cost": "€{:.0f}",
-            "Revenue": "€{:.0f}",
-            "Margin": "€{:.0f}",
-            "Margin %": "{:.1f}%",
-        }),
-        width="stretch",
-        hide_index=True,
+    fig_cycle = go.Figure()
+    fig_cycle.add_trace(go.Bar(
+        name="Manufacturing",
+        x=df_cycle_costs["Cycle"],
+        y=df_cycle_costs["Manufacturing"],
+        marker_color="#3498db",
+        text=[f"€{v:.0f}" if v > 0 else "" for v in df_cycle_costs["Manufacturing"]],
+        textposition="inside",
+    ))
+    fig_cycle.add_trace(go.Bar(
+        name="Refurbishment",
+        x=df_cycle_costs["Cycle"],
+        y=df_cycle_costs["Refurbishment"],
+        marker_color="#2ecc71",
+        text=[f"€{v:.0f}" if v > 0 else "" for v in df_cycle_costs["Refurbishment"]],
+        textposition="inside",
+    ))
+    fig_cycle.add_trace(go.Bar(
+        name="Logistics",
+        x=df_cycle_costs["Cycle"],
+        y=df_cycle_costs["Logistics"],
+        marker_color="#9b59b6",
+        text=[f"€{v:.0f}" for v in df_cycle_costs["Logistics"]],
+        textposition="inside",
+    ))
+
+    fig_cycle.update_layout(
+        barmode="stack",
+        yaxis_title="Cost (EUR)",
+        legend=dict(orientation="h", yanchor="bottom", y=1.02),
     )
 
-with econ_col2:
+    st.plotly_chart(fig_cycle, width="stretch")
+
+    st.markdown(f"""
+    **Key insight:** Cycle 1 costs **€{new_unit_cost:.0f}** (manufacturing + logistics).
+    Cycles 2+ cost only **€{refurb_unit_cost:.0f}** (refurbishment + logistics) - a **{(1-refurb_unit_cost/new_unit_cost)*100:.0f}% reduction**.
+    """)
+
+with cycle_col2:
     st.subheader("Grade Distribution & Costs")
+
+    st.markdown("What happens to returned products:")
 
     grades_df = pd.DataFrame({
         "Grade": ["A (Reusable)", "B (Refurbish)", "C (Scrap)"],
@@ -678,48 +707,94 @@ with econ_col2:
     st.plotly_chart(fig_grades, width="stretch")
 
 # ============================================================
-# SECTION 6: SENSITIVITY ANALYSIS
+# SECTION 5: SENSITIVITY ANALYSIS
 # ============================================================
 st.markdown("---")
-st.header("Sensitivity: What Drives Profitability?")
+st.header("Sensitivity: What Drives Per-Product Profitability?")
 
-# Calculate profit at 6 years for various EoLRR values
+st.markdown("How does changing the number of reuse cycles affect the circular advantage?")
+
+# Calculate profit advantage for different cycle counts
 sensitivity_data = []
-for test_eolrr in [0.40, 0.50, 0.60, 0.70, 0.80, 0.90]:
-    df_test = simulate_models(test_eolrr, avg_refurb_cost, customers_per_month)
-    final_profit = df_test.iloc[-1]["Circular Model"]
-    linear_profit = df_test.iloc[-1]["Linear Model"]
-    advantage = final_profit - linear_profit
+for test_cycles in range(1, 6):
+    # Circular: 1 product, N cycles
+    circ_cost = new_unit_cost + (test_cycles - 1) * refurb_unit_cost
+    circ_revenue = test_cycles * revenue_per_customer
+    circ_profit = circ_revenue - circ_cost
+
+    # Linear: N products, 1 cycle each
+    lin_cost = test_cycles * new_unit_cost
+    lin_revenue = test_cycles * revenue_per_customer
+    lin_profit = lin_revenue - lin_cost
+
+    advantage = circ_profit - lin_profit
+    cost_saved = lin_cost - circ_cost
+
     sensitivity_data.append({
-        "EoLRR": test_eolrr,
-        "Circular Profit (6yr)": final_profit,
-        "Advantage vs Linear": advantage,
-        "Advantage %": (advantage / linear_profit * 100) if linear_profit > 0 else 0,
+        "Cycles": test_cycles,
+        "Circular Profit": circ_profit,
+        "Linear Profit": lin_profit,
+        "Profit Advantage": advantage,
+        "Cost Saved": cost_saved,
     })
 
 sens_df = pd.DataFrame(sensitivity_data)
 
-fig_sens = px.bar(
-    sens_df,
-    x="EoLRR",
-    y="Advantage vs Linear",
-    title="Circular Model Advantage by EoLRR",
-    text="Advantage vs Linear",
-    color="Advantage vs Linear",
-    color_continuous_scale=["#e74c3c", "#f1c40f", "#2ecc71"],
-)
-fig_sens.update_traces(texttemplate='€%{text:,.0f}', textposition='outside')
-fig_sens.update_layout(
-    xaxis_title="End-of-Life Recovery Rate (EoLRR)",
-    yaxis_title="Profit Advantage vs Linear (EUR)",
-    xaxis_tickformat=".0%",
-)
+sens_col1, sens_col2 = st.columns(2)
 
-# Add current position marker
-fig_sens.add_vline(x=eolrr, line_dash="dash", line_color="blue",
-                   annotation_text=f"Current: {eolrr:.0%}")
+with sens_col1:
+    fig_sens = go.Figure()
 
-st.plotly_chart(fig_sens, width="stretch")
+    fig_sens.add_trace(go.Bar(
+        x=sens_df["Cycles"],
+        y=sens_df["Profit Advantage"],
+        name="Profit Advantage",
+        marker_color=["#e74c3c" if x <= 0 else "#2ecc71" for x in sens_df["Profit Advantage"]],
+        text=[f"€{v:,.0f}" for v in sens_df["Profit Advantage"]],
+        textposition="outside",
+    ))
+
+    fig_sens.update_layout(
+        title="Circular vs Linear: Profit Advantage by # of Cycles",
+        xaxis_title="Number of Use Cycles",
+        yaxis_title="Profit Advantage (EUR)",
+        xaxis=dict(tickmode='linear', tick0=1, dtick=1),
+    )
+
+    # Mark current setting
+    fig_sens.add_vline(x=max_cycles, line_dash="dash", line_color="blue",
+                       annotation_text=f"Current: {max_cycles} cycles")
+
+    st.plotly_chart(fig_sens, width="stretch")
+
+with sens_col2:
+    fig_cost_saved = go.Figure()
+
+    fig_cost_saved.add_trace(go.Bar(
+        x=sens_df["Cycles"],
+        y=sens_df["Cost Saved"],
+        name="Cost Saved",
+        marker_color="#3498db",
+        text=[f"€{v:,.0f}" for v in sens_df["Cost Saved"]],
+        textposition="outside",
+    ))
+
+    fig_cost_saved.update_layout(
+        title="Cost Savings from Reuse",
+        xaxis_title="Number of Use Cycles",
+        yaxis_title="Cost Saved vs Linear (EUR)",
+        xaxis=dict(tickmode='linear', tick0=1, dtick=1),
+    )
+
+    st.plotly_chart(fig_cost_saved, width="stretch")
+
+# Show the math
+st.markdown(f"""
+**The circular math:**
+- Each additional cycle after the first saves **€{new_unit_cost - refurb_unit_cost:.0f}** (manufacturing vs refurb cost)
+- At **{max_cycles} cycles**, you save **€{(max_cycles-1) * (new_unit_cost - refurb_unit_cost):.0f}** in costs
+- Break-even happens after just **1 cycle** (circular starts equal, then pulls ahead)
+""")
 
 # ============================================================
 # FOOTER
