@@ -11,7 +11,10 @@ import plotly.graph_objects as go
 import pandas as pd
 from pathlib import Path
 import yaml
+import plotly.io as pio
 
+# Set Plotly to dark theme
+pio.templates.default = "plotly_dark"
 
 # Page config
 st.set_page_config(
@@ -20,15 +23,16 @@ st.set_page_config(
     layout="wide",
 )
 
-# Custom CSS for professional styling
+# Custom CSS for professional dark theme styling
 st.markdown("""
 <style>
     /* Header styling */
     .main-header {
-        background: linear-gradient(90deg, #1a5f2a 0%, #2ecc71 100%);
+        background: linear-gradient(135deg, #1a472a 0%, #2ecc71 100%);
         padding: 1.5rem 2rem;
-        border-radius: 10px;
+        border-radius: 12px;
         margin-bottom: 1.5rem;
+        box-shadow: 0 4px 20px rgba(46, 204, 113, 0.3);
     }
     .main-header h1 {
         color: white;
@@ -54,7 +58,23 @@ st.markdown("""
     /* Product image container */
     [data-testid="stImage"] {
         border-radius: 10px;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        background: #1a1f2e;
+        padding: 10px;
+    }
+
+    /* Success/info boxes */
+    .stSuccess, .stInfo {
+        border-radius: 8px;
+    }
+
+    /* Tables */
+    .stDataFrame {
+        border-radius: 8px;
+    }
+
+    /* Expander */
+    .streamlit-expanderHeader {
+        border-radius: 8px;
     }
 </style>
 """, unsafe_allow_html=True)
