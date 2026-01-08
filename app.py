@@ -20,8 +20,52 @@ st.set_page_config(
     layout="wide",
 )
 
-st.title("♻️ LiiS Circular Economy Simulator")
-st.markdown("Explore how product configurations affect CTI metrics and profitability.")
+# Custom CSS for professional styling
+st.markdown("""
+<style>
+    /* Header styling */
+    .main-header {
+        background: linear-gradient(90deg, #1a5f2a 0%, #2ecc71 100%);
+        padding: 1.5rem 2rem;
+        border-radius: 10px;
+        margin-bottom: 1.5rem;
+    }
+    .main-header h1 {
+        color: white;
+        margin: 0;
+        font-size: 2rem;
+    }
+    .main-header p {
+        color: rgba(255,255,255,0.9);
+        margin: 0.5rem 0 0 0;
+    }
+
+    /* Metric cards */
+    [data-testid="stMetricValue"] {
+        font-size: 1.8rem;
+    }
+
+    /* Section headers */
+    .stMarkdown h2 {
+        border-bottom: 2px solid #2ecc71;
+        padding-bottom: 0.5rem;
+    }
+
+    /* Product image container */
+    [data-testid="stImage"] {
+        border-radius: 10px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+</style>
+""", unsafe_allow_html=True)
+
+# Header
+st.markdown("""
+<div class="main-header">
+    <h1>♻️ LiiS Circular Economy Simulator</h1>
+    <p>Explore how product configurations affect CTI metrics and profitability</p>
+</div>
+""", unsafe_allow_html=True)
 
 
 # Load product configs (no cache to pick up config changes)
@@ -47,6 +91,52 @@ selected_product = st.sidebar.selectbox(
 )
 
 config = products[selected_product]
+
+# ============================================================
+# PRODUCT HEADER
+# ============================================================
+product_info = config["product"]
+retail_price = product_info.get("retail_price", 0)
+lease_monthly = config["pricing"]["lease_monthly"]
+lease_term = config["pricing"]["lease_term_months"]
+total_lease_cost = lease_monthly * lease_term
+
+# Create header with image and product info
+header_col1, header_col2 = st.columns([1, 2])
+
+with header_col1:
+    if "image_url" in product_info:
+        st.image(product_info["image_url"], width=280)
+
+with header_col2:
+    st.subheader(product_info["name"])
+    st.caption(f"**{product_info['brand']}** | {product_info.get('safety_standard', '')}")
+    st.markdown(product_info["description"])
+
+    # Features list
+    if "features" in product_info:
+        with st.expander("Key Features", expanded=False):
+            for feature in product_info["features"]:
+                st.markdown(f"- {feature}")
+
+    # Price comparison
+    if retail_price > 0:
+        price_cols = st.columns(3)
+        with price_cols[0]:
+            st.metric("Retail Price", f"€{retail_price:,}")
+        with price_cols[1]:
+            st.metric("LiiS Lease", f"€{lease_monthly}/mo",
+                     delta=f"€{total_lease_cost} total ({lease_term}mo)")
+        with price_cols[2]:
+            savings_vs_buy = retail_price - total_lease_cost
+            if savings_vs_buy > 0:
+                st.metric("vs Buying", f"Save €{savings_vs_buy:,}",
+                         delta=f"{savings_vs_buy/retail_price*100:.0f}% less")
+            else:
+                st.metric("vs Buying", f"€{-savings_vs_buy:,} more",
+                         help="Premium for flexibility and circularity")
+
+st.markdown("---")
 
 st.sidebar.markdown("---")
 st.sidebar.header("Adjust Parameters")
@@ -108,7 +198,6 @@ mfg_cost = config["costs"]["manufacturing_unit_cost"]
 refurb_a = config["costs"]["refurbishment"]["grade_a"]
 refurb_b = config["costs"]["refurbishment"]["grade_b"]
 logistics = config["costs"]["logistics"]["delivery"] + config["costs"]["logistics"]["return"]
-lease_term = config["pricing"]["lease_term_months"]
 
 # Calculate EoLRR and average refurb cost
 eolrr = return_rate * (grade_a_pct + grade_b_pct)
@@ -279,7 +368,7 @@ if has_materials and has_labor and has_overhead:
             showlegend=False,
         )
 
-        st.plotly_chart(fig_waterfall, use_container_width=True)
+        st.plotly_chart(fig_waterfall, width="stretch")
 
         # Show cost split percentages
         st.markdown(f"""
@@ -304,7 +393,7 @@ if has_materials and has_labor and has_overhead:
                 "Total Cost": "€{:.2f}",
                 "Recycled %": "{:.0f}%",
             }),
-            use_container_width=True,
+            width="stretch",
             hide_index=True,
         )
 
@@ -464,7 +553,7 @@ fig_profit.update_layout(
     legend=dict(yanchor="top", y=0.99, xanchor="left", x=0.01),
 )
 
-st.plotly_chart(fig_profit, use_container_width=True)
+st.plotly_chart(fig_profit, width="stretch")
 
 # Summary metrics
 summary_col1, summary_col2, summary_col3 = st.columns(3)
@@ -514,7 +603,7 @@ with cost_col1:
     fig_cost.add_hline(y=refurb_unit_cost, line_dash="dash", line_color="green",
                        annotation_text=f"Refurb unit: €{refurb_unit_cost:.0f}")
     fig_cost.update_layout(yaxis_title="Cost per Unit (EUR)")
-    st.plotly_chart(fig_cost, use_container_width=True)
+    st.plotly_chart(fig_cost, width="stretch")
 
 with cost_col2:
     st.subheader("Refurbished Units Used (%)")
@@ -526,7 +615,7 @@ with cost_col2:
     )
     fig_refurb.update_layout(yaxis_title="% of Units from Refurb")
     fig_refurb.add_vline(x=lease_term, line_dash="dash", line_color="gray")
-    st.plotly_chart(fig_refurb, use_container_width=True)
+    st.plotly_chart(fig_refurb, width="stretch")
 
 # ============================================================
 # SECTION 5: UNIT ECONOMICS
@@ -558,7 +647,7 @@ with econ_col1:
             "Margin": "€{:.0f}",
             "Margin %": "{:.1f}%",
         }),
-        use_container_width=True,
+        width="stretch",
         hide_index=True,
     )
 
@@ -586,7 +675,7 @@ with econ_col2:
     )
     fig_grades.update_traces(texttemplate='%{text:.0f}%', textposition='outside')
     fig_grades.update_layout(showlegend=False, yaxis_title="% of Returns")
-    st.plotly_chart(fig_grades, use_container_width=True)
+    st.plotly_chart(fig_grades, width="stretch")
 
 # ============================================================
 # SECTION 6: SENSITIVITY ANALYSIS
@@ -630,7 +719,7 @@ fig_sens.update_layout(
 fig_sens.add_vline(x=eolrr, line_dash="dash", line_color="blue",
                    annotation_text=f"Current: {eolrr:.0%}")
 
-st.plotly_chart(fig_sens, use_container_width=True)
+st.plotly_chart(fig_sens, width="stretch")
 
 # ============================================================
 # FOOTER

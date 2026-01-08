@@ -2,11 +2,20 @@
 # Child car seat for LiiS circular leasing model
 
 product:
-  name: "BeSafe Bilseat"
+  name: "BeSafe iZi Turn B i-Size"
   category: "car_seat"
-  description: "iZi Turn B i-Size rotating car seat, birth to 4 years"
+  description: "360° rotating car seat combining infant carrier and toddler seat, birth to 4 years"
   brand: "BeSafe"
-  safety_standard: "UN ECE R129"
+  safety_standard: "UN R129 (i-Size)"
+  retail_price: 669              # EUR retail price
+  image_url: "https://zwergperten.de/media/b9/d0/1f/1763995780/11009873-metallicm-std.png"
+  product_url: "https://www.besafe.com/en/car-seats/baby-seats/izi-turn-b-i-size/"
+  features:
+    - "360° rotation for easy access"
+    - "Baby Shell™ insert for newborns"
+    - "Dynamic Force Absorber™ side impact"
+    - "10-way adjustable headrest"
+    - "Rear-facing to 105cm, forward-facing 88-105cm"
 
 design:
   lifetime_years: 12          # Physical design life

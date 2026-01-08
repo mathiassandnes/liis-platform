@@ -4,9 +4,19 @@
 product:
   name: "Hamax Outback"
   category: "bicycle_trailer"
-  description: "Multi-sport child trailer for cycling, jogging, and strolling"
+  description: "Premium multi-sport child trailer - the SUV with plenty of space for both kids and luggage"
   brand: "Hamax"
   safety_standard: "EN 15918"
+  retail_price: 999              # EUR retail price
+  image_url: "https://www.hamax.com/wp-content/uploads/2023/03/outback-navy-1.png"
+  product_url: "https://www.hamax.com/product/outback/"
+  features:
+    - "2-seat capacity, max 22kg per child"
+    - "3-position reclining seats"
+    - "Adjustable suspension system"
+    - "Foldable with interior wheel storage"
+    - "Safe Connection Point indicator"
+    - "Compatible with jogger/stroller/ski accessories"
 
 design:
   lifetime_years: 10          # Physical design life
