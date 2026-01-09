@@ -1,3 +1,14 @@
+---
+title: LiiS Circular Economy Simulator
+emoji: ♻️
+colorFrom: green
+colorTo: blue
+sdk: streamlit
+sdk_version: "1.28.0"
+app_file: app.py
+pinned: false
+---
+
 # LiiS Circular Economy Simulator
 
 A simulation framework for exploring product configurations and understanding how design, logistics, and business model choices impact circular economy performance.
