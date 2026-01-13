@@ -596,7 +596,13 @@ elif selected_view == "Logistics":
         name="Lost (non-returns + scrap)", marker_color="#e74c3c",
         text=[f"{v:.0f}" if v > 0 else "" for v in lifecycle_df["Products Lost"]], textposition="outside",
     ))
-    fig_products.update_layout(barmode="group", yaxis_title="Number of Products (per 100)", legend=dict(orientation="h", yanchor="bottom", y=1.02))
+    fig_products.update_layout(
+        barmode="group",
+        yaxis_title="Number of Products (per 100)",
+        yaxis=dict(range=[0, 110], rangemode='tozero'),
+        xaxis_title="",
+        legend=dict(orientation="h", yanchor="bottom", y=1.02),
+    )
     st.plotly_chart(fig_products, use_container_width=True)
 
     final_in_service = lifecycle_df.iloc[-1]["Products in Service"]
