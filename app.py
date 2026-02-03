@@ -123,71 +123,42 @@ if "logistics" not in st.session_state:
 if "max_cycles_override" not in st.session_state:
     st.session_state.max_cycles_override = max_cycles
 
-# Strategy view session state (NOK currency - approximately EUR × 10)
-if "saved_scenarios" not in st.session_state:
-    st.session_state.saved_scenarios = []
-if "strategy_linear_price" not in st.session_state:
-    st.session_state.strategy_linear_price = int(retail_price * 10)  # EUR to NOK
-if "strategy_lease_price" not in st.session_state:
-    st.session_state.strategy_lease_price = int(default_lease_price * 10)  # EUR to NOK
+# Strategy view session state (simplified C-Level view)
+if "strategy_portfolio" not in st.session_state:
+    st.session_state.strategy_portfolio = 300
+if "strategy_monthly_lease" not in st.session_state:
+    st.session_state.strategy_monthly_lease = 250
 if "strategy_mfg_cost" not in st.session_state:
-    st.session_state.strategy_mfg_cost = int(default_mfg_cost * 10)  # EUR to NOK
-if "strategy_fleet_size" not in st.session_state:
-    st.session_state.strategy_fleet_size = 1000
-if "strategy_utilization" not in st.session_state:
-    st.session_state.strategy_utilization = 85
-if "strategy_logistics_cost" not in st.session_state:
-    st.session_state.strategy_logistics_cost = int(default_logistics * 10)  # EUR to NOK
-if "strategy_repair_cost" not in st.session_state:
-    st.session_state.strategy_repair_cost = 50
-if "strategy_cycle_length" not in st.session_state:
-    st.session_state.strategy_cycle_length = 24
+    st.session_state.strategy_mfg_cost = 2500
+if "strategy_reuse_cycles" not in st.session_state:
+    st.session_state.strategy_reuse_cycles = 3
+if "strategy_customer_base" not in st.session_state:
+    st.session_state.strategy_customer_base = 1000
 
 # Render sidebar based on selected view
 if selected_view == "Strategy":
-    st.sidebar.header("💼 Strategy Controls (NOK)")
-    st.sidebar.caption("Economic model for product lifespan profitability")
+    st.sidebar.header("💼 Portfolio Parameters")
+    st.sidebar.caption("Adjust to see impact on profitability")
 
-    st.sidebar.subheader("Pricing")
-    st.session_state.strategy_linear_price = st.sidebar.slider(
-        "Linear Model Price", 500, 2000, st.session_state.strategy_linear_price, step=50, format="%d NOK",
-        help="What customers pay to buy outright"
+    st.session_state.strategy_portfolio = st.sidebar.slider(
+        "Product Portfolio", 50, 1000, st.session_state.strategy_portfolio, step=50,
+        help="Number of units in your fleet"
     )
-    st.session_state.strategy_lease_price = st.sidebar.slider(
-        "Monthly Lease Price", 100, 600, st.session_state.strategy_lease_price, step=10, format="%d NOK",
-        help="Monthly revenue per leased product"
+    st.session_state.strategy_monthly_lease = st.sidebar.slider(
+        "Monthly Lease Price", 250, 650, st.session_state.strategy_monthly_lease, step=25,
+        format="%d NOK", help="What customers pay per month"
     )
-
-    st.sidebar.subheader("Costs")
     st.session_state.strategy_mfg_cost = st.sidebar.slider(
-        "Manufacturing Cost", 500, 2500, st.session_state.strategy_mfg_cost, step=50, format="%d NOK",
-        help="Cost to produce one unit"
+        "Manufacturing Cost", 2500, 7500, st.session_state.strategy_mfg_cost, step=250,
+        format="%d NOK", help="Cost to produce one unit"
     )
-    st.session_state.strategy_logistics_cost = st.sidebar.slider(
-        "Logistics Cost", 50, 400, st.session_state.strategy_logistics_cost, step=10, format="%d NOK",
-        help="Cost between cycles (pickup + delivery)"
-    )
-    st.session_state.strategy_repair_cost = st.sidebar.slider(
-        "Repair Cost/Month", 10, 100, st.session_state.strategy_repair_cost, step=5, format="%d NOK",
-        help="Monthly degradation cost (wear & tear)"
+    st.session_state.strategy_reuse_cycles = st.sidebar.slider(
+        "Reuse Cycles", 2, 10, st.session_state.strategy_reuse_cycles,
+        help="How many families use each product"
     )
 
-    st.sidebar.subheader("Fleet & Operations")
-    st.session_state.strategy_fleet_size = st.sidebar.slider(
-        "Fleet Size", 100, 10000, st.session_state.strategy_fleet_size, step=100,
-        help="Total products in fleet"
-    )
-    st.session_state.strategy_utilization = st.sidebar.slider(
-        "Utilization Rate", 50, 100, st.session_state.strategy_utilization, format="%d%%",
-        help="Percentage of fleet currently leased out"
-    )
-    st.session_state.strategy_cycle_length = st.sidebar.slider(
-        "Cycle Length", 12, 60, st.session_state.strategy_cycle_length, step=6, format="%d months",
-        help="Duration of one lease cycle"
-    )
-
-    # Keep EUR values in sync for other views (convert NOK back to EUR)
-    st.session_state.lease_price = st.session_state.strategy_lease_price // 10
+    # Keep EUR values in sync for other views
+    st.session_state.lease_price = st.session_state.strategy_monthly_lease // 10
     st.session_state.mfg_cost = st.session_state.strategy_mfg_cost // 10
 
 elif selected_view == "Design":
@@ -272,67 +243,6 @@ else:
 
 
 # ============================================================
-# STRATEGY: EARNINGS CALCULATION FUNCTION
-# ============================================================
-def calculate_cumulative_earnings(
-    fleet_size: int,
-    utilization_rate: float,
-    lease_price: float,
-    mfg_cost: float,
-    logistics_cost: float,
-    repair_cost_per_month: float,
-    cycle_length_months: int,
-    max_months: int = 120,
-) -> pd.DataFrame:
-    """
-    Calculate cumulative earnings over time for a circular lease model.
-
-    Returns DataFrame with columns: month, cumulative_profit, cycle_transitions
-    """
-    products_in_use = fleet_size * utilization_rate
-
-    # Initial investment (manufacturing cost for entire fleet)
-    initial_investment = fleet_size * mfg_cost
-
-    data = []
-    cumulative_profit = -initial_investment  # Start negative (investment)
-    cycle_transitions = 0
-
-    for month in range(max_months + 1):
-        if month == 0:
-            data.append({
-                "month": month,
-                "cumulative_profit": cumulative_profit,
-                "is_cycle_transition": False,
-            })
-            continue
-
-        # Monthly revenue from products in use
-        monthly_revenue = products_in_use * lease_price
-
-        # Monthly degradation/repair cost
-        monthly_degradation = products_in_use * repair_cost_per_month
-
-        # Check for cycle transition (every cycle_length_months)
-        is_transition = (month % cycle_length_months == 0) and (month > 0)
-        transition_cost = 0
-        if is_transition:
-            # Logistics cost for the entire fleet at cycle end
-            transition_cost = fleet_size * logistics_cost
-            cycle_transitions += 1
-
-        # Update cumulative profit
-        cumulative_profit += monthly_revenue - monthly_degradation - transition_cost
-
-        data.append({
-            "month": month,
-            "cumulative_profit": cumulative_profit,
-            "is_cycle_transition": is_transition,
-        })
-
-    return pd.DataFrame(data)
-
-# ============================================================
 # SHARED PRODUCT HEADER (compact)
 # ============================================================
 header_col1, header_col2 = st.columns([1, 3])
@@ -390,408 +300,255 @@ st.markdown("---")
 # VIEW: STRATEGY (C-Level)
 # ============================================================
 if selected_view == "Strategy":
-    st.header("Strategy: Business Model at Scale")
-    st.markdown("*For executives, investors, and board members — All values in NOK*")
+    st.header("Strategy: Portfolio Economics")
+    st.markdown("*C-Level View — All values in NOK*")
 
     # Get Strategy slider values
-    s_fleet_size = st.session_state.strategy_fleet_size
-    s_utilization = st.session_state.strategy_utilization / 100  # Convert to decimal
-    s_lease_price = st.session_state.strategy_lease_price
+    portfolio_size = st.session_state.strategy_portfolio
+    monthly_lease = st.session_state.strategy_monthly_lease
     s_mfg_cost = st.session_state.strategy_mfg_cost
-    s_logistics = st.session_state.strategy_logistics_cost
-    s_repair_cost = st.session_state.strategy_repair_cost
-    s_cycle_length = st.session_state.strategy_cycle_length
-    s_linear_price = st.session_state.strategy_linear_price
+    reuse_cycles = st.session_state.strategy_reuse_cycles
 
     # ============================================================
-    # EARNINGS OVER TIME CHART
+    # CALCULATIONS
     # ============================================================
-    st.subheader("Cumulative Earnings Over Time")
+    lease_term_months = 12  # Each cycle is 12 months
+    logistics_per_cycle = 150  # NOK - pickup + delivery per cycle
+    repair_per_cycle = 200  # NOK - average repair/refurb per cycle
 
-    # Calculate current scenario
-    max_display_months = 120
-    current_earnings = calculate_cumulative_earnings(
-        fleet_size=s_fleet_size,
-        utilization_rate=s_utilization,
-        lease_price=s_lease_price,
-        mfg_cost=s_mfg_cost,
-        logistics_cost=s_logistics,
-        repair_cost_per_month=s_repair_cost,
-        cycle_length_months=s_cycle_length,
-        max_months=max_display_months,
-    )
+    # Per-product economics
+    revenue_per_product = monthly_lease * lease_term_months * reuse_cycles
+    total_cost_per_product = s_mfg_cost + (logistics_per_cycle + repair_per_cycle) * reuse_cycles
+    blended_cost_per_product = total_cost_per_product / reuse_cycles
+    profit_per_product = revenue_per_product - total_cost_per_product
+    operating_margin_strat = (profit_per_product / revenue_per_product) * 100 if revenue_per_product > 0 else 0
 
-    # Find breakeven month
+    # Portfolio level
+    revenue_portfolio = portfolio_size * revenue_per_product
+    profit_portfolio = portfolio_size * profit_per_product
+    blended_cost_portfolio = portfolio_size * blended_cost_per_product
+
+    # Break-even calculation (months)
+    monthly_revenue_portfolio = portfolio_size * monthly_lease
+    monthly_cost_portfolio = portfolio_size * (repair_per_cycle / lease_term_months)
+    initial_investment = portfolio_size * s_mfg_cost
+
     breakeven_month = None
-    for idx, row in current_earnings.iterrows():
-        if row["cumulative_profit"] >= 0 and idx > 0:
-            breakeven_month = row["month"]
+    cumulative = -initial_investment
+    for month in range(1, 121):
+        if month % lease_term_months == 0:
+            cumulative -= portfolio_size * logistics_per_cycle
+        cumulative += monthly_revenue_portfolio - monthly_cost_portfolio
+        if cumulative >= 0 and breakeven_month is None:
+            breakeven_month = month
             break
 
-    # Create the chart
-    fig_earnings = go.Figure()
+    # Linear model comparison
+    linear_margin = 0.20
+    linear_breakeven_months = 24  # Typical retail payback
 
-    # Add saved scenarios first (so current is on top)
-    scenario_colors = ["#9b59b6", "#e67e22", "#1abc9c", "#e74c3c", "#3498db"]
-    for i, scenario in enumerate(st.session_state.saved_scenarios):
-        color = scenario_colors[i % len(scenario_colors)]
-        fig_earnings.add_trace(go.Scatter(
-            x=scenario["data"]["month"],
-            y=scenario["data"]["cumulative_profit"],
-            mode="lines",
-            name=scenario["name"],
-            line=dict(color=color, width=2, dash="dot"),
-            opacity=0.7,
-        ))
+    # ============================================================
+    # TIER 1: PRIMARY METRICS (Hero)
+    # ============================================================
+    st.markdown('<p style="color: #888; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px;">Primary Metrics</p>', unsafe_allow_html=True)
 
-    # Add current scenario
-    fig_earnings.add_trace(go.Scatter(
-        x=current_earnings["month"],
-        y=current_earnings["cumulative_profit"],
-        mode="lines",
-        name="Current Scenario",
-        line=dict(color="#2ecc71", width=3),
+    hero_col1, hero_col2 = st.columns(2)
+
+    with hero_col1:
+        be_display = f"{breakeven_month}" if breakeven_month else "> 120"
+        st.markdown(f"""
+        <div style="background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%); padding: 1.5rem; border-radius: 12px; border-left: 4px solid #2ecc71;">
+            <p style="color: #888; margin: 0; font-size: 0.9rem;">BREAK EVEN</p>
+            <h2 style="color: #2ecc71; margin: 0.3rem 0; font-size: 2.5rem;">{be_display} MONTHS</h2>
+            <p style="color: #666; margin: 0; font-size: 0.85rem;">For entire portfolio of {portfolio_size:,} units</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with hero_col2:
+        profit_color = "#2ecc71" if profit_portfolio > 0 else "#e74c3c"
+        st.markdown(f"""
+        <div style="background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%); padding: 1.5rem; border-radius: 12px; border-left: 4px solid {profit_color};">
+            <p style="color: #888; margin: 0; font-size: 0.9rem;">TOTAL PORTFOLIO PROFIT</p>
+            <h2 style="color: {profit_color}; margin: 0.3rem 0; font-size: 2.5rem;">{profit_portfolio:,.0f} NOK</h2>
+            <p style="color: #666; margin: 0; font-size: 0.85rem;">Net revenue across {portfolio_size:,} units over {reuse_cycles} cycles</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+    st.markdown("---")
+
+    # ============================================================
+    # TIER 2: SUPPORTING METRICS
+    # ============================================================
+    st.markdown('<p style="color: #888; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px;">Unit Economics</p>', unsafe_allow_html=True)
+
+    metric_col1, metric_col2, metric_col3 = st.columns(3)
+
+    with metric_col1:
+        st.metric("Revenue per Product", f"{revenue_per_product:,.0f} NOK",
+                  delta=f"{monthly_lease} × {lease_term_months}mo × {reuse_cycles} cycles")
+        st.metric("Revenue per Portfolio", f"{revenue_portfolio:,.0f} NOK",
+                  delta=f"{portfolio_size:,} units")
+
+    with metric_col2:
+        st.metric("Blended Cost per Product", f"{blended_cost_per_product:,.0f} NOK",
+                  delta=f"Total {total_cost_per_product:,.0f} ÷ {reuse_cycles} cycles")
+        st.metric("Blended Cost per Portfolio", f"{blended_cost_portfolio:,.0f} NOK",
+                  delta=f"{portfolio_size:,} units")
+
+    with metric_col3:
+        margin_delta = "healthy" if operating_margin_strat >= 50 else "review pricing"
+        st.metric("Operating Margin", f"{operating_margin_strat:.0f}%", delta=margin_delta)
+        st.metric("Profit per Product", f"{profit_per_product:,.0f} NOK", delta="lifetime profit")
+
+    st.markdown("---")
+
+    # ============================================================
+    # CHART 1: Break Even Comparison
+    # ============================================================
+    st.markdown('<p style="color: #888; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px;">Model Comparison</p>', unsafe_allow_html=True)
+    st.subheader("Break Even: Circular vs Linear Model")
+
+    comp_col1, comp_col2 = st.columns(2)
+
+    with comp_col1:
+        st.markdown(f"""
+        <div style="background: #2c3e50; padding: 1.5rem; border-radius: 12px; text-align: center;">
+            <p style="color: #888; margin: 0;">LINEAR MODEL</p>
+            <h2 style="color: #e74c3c; margin: 0.5rem 0;">{linear_breakeven_months} MONTHS</h2>
+            <p style="color: #888; margin: 0;">{linear_margin*100:.0f}% margin</p>
+            <p style="color: #666; font-size: 0.8rem; margin-top: 0.5rem;">Sell once, done</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with comp_col2:
+        be_text = f"{breakeven_month}" if breakeven_month else "> 120"
+        st.markdown(f"""
+        <div style="background: #2c3e50; padding: 1.5rem; border-radius: 12px; text-align: center; border: 2px solid #2ecc71;">
+            <p style="color: #888; margin: 0;">CIRCULAR MODEL</p>
+            <h2 style="color: #2ecc71; margin: 0.5rem 0;">{be_text} MONTHS</h2>
+            <p style="color: #2ecc71; margin: 0;">{operating_margin_strat:.0f}% margin</p>
+            <p style="color: #666; font-size: 0.8rem; margin-top: 0.5rem;">Reuse {reuse_cycles}× per product</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+    st.markdown("---")
+
+    # ============================================================
+    # CHART 2: Blended Cost vs Revenue Across Cycles
+    # ============================================================
+    st.subheader("Cost & Revenue Trajectory by Reuse Cycles")
+
+    cycles_range = list(range(2, 11))
+    chart_data = []
+    for c in cycles_range:
+        rev = monthly_lease * lease_term_months * c
+        total_cost = s_mfg_cost + (logistics_per_cycle + repair_per_cycle) * c
+        blended = total_cost / c
+        chart_data.append({"Cycles": c, "Revenue": rev, "Total Cost": total_cost, "Blended Cost": blended})
+
+    chart_df = pd.DataFrame(chart_data)
+
+    fig_cycles = go.Figure()
+    fig_cycles.add_trace(go.Scatter(
+        x=chart_df["Cycles"], y=chart_df["Revenue"],
+        mode="lines+markers", name="Revenue per Product",
+        line=dict(color="#2ecc71", width=3), marker=dict(size=8),
     ))
-
-    # Add breakeven marker
-    if breakeven_month:
-        breakeven_profit = current_earnings[current_earnings["month"] == breakeven_month]["cumulative_profit"].values[0]
-        fig_earnings.add_trace(go.Scatter(
-            x=[breakeven_month],
-            y=[breakeven_profit],
-            mode="markers+text",
-            name=f"Breakeven (Month {breakeven_month})",
-            marker=dict(size=12, color="#f1c40f", symbol="star"),
-            text=[f"Month {breakeven_month}"],
-            textposition="top center",
-        ))
-
-    # Add cycle transition markers (vertical dashed lines)
-    for month in range(s_cycle_length, max_display_months + 1, s_cycle_length):
-        fig_earnings.add_vline(
-            x=month, line_dash="dash", line_color="rgba(255,255,255,0.3)",
-            annotation_text=f"Cycle {month // s_cycle_length}" if month <= s_cycle_length * 3 else None,
-            annotation_position="top",
-        )
-
-    # Add zero line (breakeven threshold)
-    fig_earnings.add_hline(y=0, line_color="rgba(255,255,255,0.5)", line_width=1)
-
-    fig_earnings.update_layout(
-        xaxis_title="Months",
-        yaxis_title="Cumulative Profit (NOK)",
-        legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0),
-        hovermode="x unified",
+    fig_cycles.add_trace(go.Scatter(
+        x=chart_df["Cycles"], y=chart_df["Blended Cost"],
+        mode="lines+markers", name="Blended Cost per Product",
+        line=dict(color="#e74c3c", width=3), marker=dict(size=8),
+    ))
+    fig_cycles.add_trace(go.Scatter(
+        x=chart_df["Cycles"], y=chart_df["Total Cost"],
+        mode="lines+markers", name="Total Cost per Product",
+        line=dict(color="#e74c3c", width=2, dash="dot"), marker=dict(size=6), opacity=0.6,
+    ))
+    fig_cycles.add_vline(x=reuse_cycles, line_dash="dash", line_color="#f1c40f",
+                         annotation_text=f"Current: {reuse_cycles} cycles", annotation_position="top")
+    fig_cycles.update_layout(
+        xaxis_title="Reuse Cycles", yaxis_title="NOK per Product",
+        legend=dict(orientation="h", yanchor="bottom", y=1.02), hovermode="x unified",
     )
+    st.plotly_chart(fig_cycles, use_container_width=True)
 
-    st.plotly_chart(fig_earnings, use_container_width=True)
-
-    # Save/Clear scenario buttons
-    btn_col1, btn_col2, btn_col3 = st.columns([1, 1, 3])
-    with btn_col1:
-        if st.button("💾 Save Current Scenario", use_container_width=True):
-            scenario_num = len(st.session_state.saved_scenarios) + 1
-            st.session_state.saved_scenarios.append({
-                "name": f"Scenario {scenario_num}",
-                "params": {
-                    "fleet_size": s_fleet_size,
-                    "utilization": s_utilization,
-                    "lease_price": s_lease_price,
-                    "mfg_cost": s_mfg_cost,
-                    "logistics": s_logistics,
-                    "repair_cost": s_repair_cost,
-                    "cycle_length": s_cycle_length,
-                },
-                "data": current_earnings.to_dict(),
-            })
-            st.rerun()
-    with btn_col2:
-        if st.button("🗑️ Clear All Scenarios", use_container_width=True):
-            st.session_state.saved_scenarios = []
-            st.rerun()
+    st.info(f"**Key insight:** More cycles = lower blended cost = higher profit. At {reuse_cycles} cycles, blended cost is {blended_cost_per_product:,.0f} NOK vs {s_mfg_cost:,} NOK manufacturing cost.")
 
     st.markdown("---")
 
     # ============================================================
-    # HERO METRICS (updated for new model)
+    # TIER 3: AT SCALE
     # ============================================================
-    # Calculate key metrics
-    products_in_use = s_fleet_size * s_utilization
-    monthly_net_revenue = products_in_use * (s_lease_price - s_repair_cost)
-    annual_profit = monthly_net_revenue * 12 - (s_fleet_size * s_logistics)  # One cycle transition per year approx
+    st.markdown('<p style="color: #888; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 1px;">Scale Projection</p>', unsafe_allow_html=True)
+    st.subheader("At Scale: Customer Base Projection")
 
-    # Linear model comparison: selling s_fleet_size products
-    linear_profit = s_fleet_size * (s_linear_price - s_mfg_cost)
-
-    # Minimum lifespan calculation (months to breakeven)
-    min_lifespan = breakeven_month if breakeven_month else "> 120"
-
-    hero_cols = st.columns(4)
-    with hero_cols[0]:
-        st.metric(
-            "Breakeven",
-            f"Month {breakeven_month}" if breakeven_month else "Not reached",
-            delta="profitable after" if breakeven_month else "needs adjustment",
-            help="When cumulative profit crosses zero"
-        )
-    with hero_cols[1]:
-        st.metric(
-            "Monthly Net Revenue",
-            f"{monthly_net_revenue:,.0f} NOK",
-            delta=f"{products_in_use:,.0f} products in use",
-            help="(Lease price - repair cost) × products in use"
-        )
-    with hero_cols[2]:
-        profit_at_120 = current_earnings[current_earnings["month"] == 120]["cumulative_profit"].values[0]
-        st.metric(
-            "Profit at Year 10",
-            f"{profit_at_120:,.0f} NOK",
-            delta="positive" if profit_at_120 > 0 else "loss",
-            help="Cumulative profit after 120 months"
-        )
-    with hero_cols[3]:
-        # Compare circular vs linear (10-year horizon)
-        circular_10yr = profit_at_120
-        linear_10yr = linear_profit  # One-time sale
-        advantage = circular_10yr - linear_10yr
-        st.metric(
-            "vs Linear (10yr)",
-            f"{advantage:+,.0f} NOK",
-            delta="circular wins" if advantage > 0 else "linear wins",
-            help="Circular 10yr profit minus one-time linear sale profit"
-        )
-
-    st.markdown("---")
-
-    # Fleet Scale Economics
-    st.subheader("Fleet Scale Economics: Volume Advantage")
-
-    # Calculate 10-year profit for different fleet sizes using the new model
-    fleet_sizes = [500, 1000, 2000, 5000]
-    scale_data = []
-    co2_per_unit = config["environmental"]["co2_manufacturing_kg"]
-
-    for fleet in fleet_sizes:
-        # Calculate 10-year (120 month) earnings for this fleet size
-        earnings_df = calculate_cumulative_earnings(
-            fleet_size=fleet,
-            utilization_rate=s_utilization,
-            lease_price=s_lease_price,
-            mfg_cost=s_mfg_cost,
-            logistics_cost=s_logistics,
-            repair_cost_per_month=s_repair_cost,
-            cycle_length_months=s_cycle_length,
-            max_months=120,
-        )
-        circular_profit_10yr = earnings_df[earnings_df["month"] == 120]["cumulative_profit"].values[0]
-
-        # Linear model: one-time sale
-        linear_profit = fleet * (s_linear_price - s_mfg_cost)
-
-        # Number of cycles in 10 years
-        num_cycles = 120 // s_cycle_length
-        customers_served = fleet * num_cycles
-
-        # Products saved (circular reuses, linear needs one per customer)
-        products_saved = customers_served - fleet
-        co2_saved = products_saved * co2_per_unit
-
-        scale_data.append({
-            "Fleet Size": fleet,
-            "Fleet Label": f"{fleet:,}",
-            "Customers Served": customers_served,
-            "Circular Profit (10yr)": circular_profit_10yr,
-            "Linear Profit": linear_profit,
-            "Profit Advantage": circular_profit_10yr - linear_profit,
-            "Products Saved": products_saved,
-            "CO2 Saved (kg)": co2_saved,
-            "Linear Products Needed": customers_served,
-        })
-
-    scale_df = pd.DataFrame(scale_data)
-
-    scale_col1, scale_col2 = st.columns(2)
+    scale_col1, scale_col2 = st.columns([1, 2])
 
     with scale_col1:
-        fig_advantage = go.Figure()
-        fig_advantage.add_trace(go.Bar(
-            x=scale_df["Fleet Label"],
-            y=scale_df["Profit Advantage"],
-            name="Circular Profit Advantage",
-            marker_color=["#2ecc71" if v > 0 else "#e74c3c" for v in scale_df["Profit Advantage"]],
-            text=[f"{v:,.0f} NOK" for v in scale_df["Profit Advantage"]],
-            textposition="outside",
-        ))
-        fig_advantage.update_layout(
-            title="10-Year Profit Advantage: Circular vs Linear",
-            xaxis_title="Fleet Size",
-            yaxis_title="Extra Profit from Circular Model (NOK)",
-            showlegend=False,
-        )
-        st.plotly_chart(fig_advantage, use_container_width=True)
+        customer_base = st.slider("Customer Base", 500, 10000, st.session_state.strategy_customer_base, step=100,
+                                  help="Target number of active customers", key="customer_base_slider")
+        st.session_state.strategy_customer_base = customer_base
+
+        utilization_rate = 0.80
+        fleet_needed = int(customer_base / utilization_rate)
+        annual_revenue_scale = customer_base * monthly_lease * lease_term_months
+        total_cost_scale = fleet_needed * blended_cost_per_product
+        annual_profit_scale = annual_revenue_scale - total_cost_scale
+
+        st.metric("Fleet Size Needed", f"{fleet_needed:,} units", delta=f"{utilization_rate*100:.0f}% utilization")
+        st.metric("Annual Revenue", f"{annual_revenue_scale:,.0f} NOK", delta=f"{customer_base:,} customers")
+        st.metric("Total Blended Cost", f"{total_cost_scale:,.0f} NOK", delta=f"{fleet_needed:,} units")
+        st.metric("Annual Profit", f"{annual_profit_scale:,.0f} NOK",
+                  delta="profit" if annual_profit_scale > 0 else "loss")
 
     with scale_col2:
-        fig_products = go.Figure()
-        fig_products.add_trace(go.Bar(
-            x=scale_df["Fleet Label"], y=scale_df["Fleet Size"],
-            name="Circular (reuse)", marker_color="#2ecc71",
-            text=[f"{v:,}" for v in scale_df["Fleet Size"]], textposition="outside",
-        ))
-        fig_products.add_trace(go.Bar(
-            x=scale_df["Fleet Label"], y=scale_df["Linear Products Needed"],
-            name="Linear (sell each)", marker_color="#e74c3c",
-            text=[f"{v:,}" for v in scale_df["Linear Products Needed"]], textposition="outside",
-        ))
-        fig_products.update_layout(
-            title="Products Needed to Serve Same Customers (10yr)",
-            xaxis_title="Fleet Size Target", yaxis_title="Products to Manufacture",
-            barmode="group", legend=dict(orientation="h", yanchor="bottom", y=1.02),
-            yaxis=dict(rangemode='tozero'),
-        )
-        st.plotly_chart(fig_products, use_container_width=True)
+        st.markdown("**5-Year Cumulative Profit Trajectory**")
 
-    # Business case summary using current fleet size
-    current_fleet_data = None
-    for row in scale_data:
-        if row["Fleet Size"] == s_fleet_size or row == scale_data[-1]:
-            current_fleet_data = row
-            if row["Fleet Size"] == s_fleet_size:
+        months = list(range(0, 61))
+        cumulative_profit = []
+        cumulative = -fleet_needed * s_mfg_cost
+        current_util = utilization_rate
+
+        for month in months:
+            if month == 0:
+                cumulative_profit.append(cumulative)
+                continue
+            if month > 0 and month % lease_term_months == 0:
+                current_util = max(0.5, current_util - 0.10)
+                cumulative -= fleet_needed * logistics_per_cycle
+            active_customers = int(fleet_needed * current_util)
+            monthly_rev = active_customers * monthly_lease
+            monthly_cost = active_customers * (repair_per_cycle / lease_term_months)
+            cumulative += monthly_rev - monthly_cost
+            cumulative_profit.append(cumulative)
+
+        fig_trajectory = go.Figure()
+        fig_trajectory.add_trace(go.Scatter(
+            x=months, y=cumulative_profit, mode="lines", name="Cumulative Profit",
+            line=dict(color="#2ecc71", width=3), fill="tozeroy", fillcolor="rgba(46, 204, 113, 0.2)",
+        ))
+        fig_trajectory.add_hline(y=0, line_color="rgba(255,255,255,0.5)", line_width=1)
+
+        for cycle_month in range(lease_term_months, 61, lease_term_months):
+            fig_trajectory.add_vline(x=cycle_month, line_dash="dot", line_color="rgba(255,255,255,0.3)")
+
+        for i, cp in enumerate(cumulative_profit):
+            if cp >= 0 and i > 0:
+                fig_trajectory.add_trace(go.Scatter(
+                    x=[i], y=[cp], mode="markers+text", name="Breakeven",
+                    marker=dict(size=12, color="#f1c40f", symbol="star"),
+                    text=["Breakeven"], textposition="top center",
+                ))
                 break
 
-    # If current fleet size not in list, calculate it
-    if current_fleet_data["Fleet Size"] != s_fleet_size:
-        current_10yr = current_earnings[current_earnings["month"] == 120]["cumulative_profit"].values[0]
-        num_cycles = 120 // s_cycle_length
-        customers_served = s_fleet_size * num_cycles
-        products_saved = customers_served - s_fleet_size
-        current_fleet_data = {
-            "Fleet Size": s_fleet_size,
-            "Customers Served": customers_served,
-            "Circular Profit (10yr)": current_10yr,
-            "Linear Profit": s_fleet_size * (s_linear_price - s_mfg_cost),
-            "Profit Advantage": current_10yr - s_fleet_size * (s_linear_price - s_mfg_cost),
-            "Products Saved": products_saved,
-            "CO2 Saved (kg)": products_saved * co2_per_unit,
-        }
-
-    st.success(f"""
-    **The Business Case:** With **{s_fleet_size:,} products** in our fleet at **{s_utilization*100:.0f}% utilization**,
-    we serve **{current_fleet_data['Customers Served']:,} families** over 10 years.
-
-    Circular model generates **{current_fleet_data['Profit Advantage']:+,.0f} NOK** compared to linear model.
-
-    Environmental impact: **{current_fleet_data['CO2 Saved (kg)']:,.0f} kg CO2 saved** ({current_fleet_data['Products Saved']:,} fewer products manufactured).
-    """)
-
-    st.markdown("---")
-
-    # Cycle Sensitivity
-    st.subheader("Sensitivity: Impact of Cycle Length")
-
-    # Test different cycle lengths
-    cycle_lengths = [12, 18, 24, 36, 48, 60]
-    sensitivity_data = []
-
-    for test_cycle in cycle_lengths:
-        # Calculate 10-year profit for this cycle length
-        earnings_df = calculate_cumulative_earnings(
-            fleet_size=s_fleet_size,
-            utilization_rate=s_utilization,
-            lease_price=s_lease_price,
-            mfg_cost=s_mfg_cost,
-            logistics_cost=s_logistics,
-            repair_cost_per_month=s_repair_cost,
-            cycle_length_months=test_cycle,
-            max_months=120,
+        fig_trajectory.update_layout(
+            xaxis_title="Months", yaxis_title="Cumulative Profit (NOK)",
+            showlegend=False, yaxis=dict(tickformat=","),
         )
-        profit_10yr = earnings_df[earnings_df["month"] == 120]["cumulative_profit"].values[0]
+        st.plotly_chart(fig_trajectory, use_container_width=True)
 
-        # Find breakeven
-        be_month = None
-        for idx, row in earnings_df.iterrows():
-            if row["cumulative_profit"] >= 0 and idx > 0:
-                be_month = row["month"]
-                break
-
-        num_cycles = 120 // test_cycle
-        num_transitions = num_cycles  # Logistics cost at each cycle end
-
-        sensitivity_data.append({
-            "Cycle Length": f"{test_cycle}mo",
-            "Cycle Months": test_cycle,
-            "10yr Profit": profit_10yr,
-            "Breakeven Month": be_month if be_month else 120,
-            "Num Cycles": num_cycles,
-            "Total Logistics": num_transitions * s_fleet_size * s_logistics,
-        })
-
-    sens_df = pd.DataFrame(sensitivity_data)
-
-    sens_col1, sens_col2 = st.columns(2)
-
-    with sens_col1:
-        fig_sens = go.Figure()
-        fig_sens.add_trace(go.Bar(
-            x=sens_df["Cycle Length"], y=sens_df["10yr Profit"],
-            marker_color=["#2ecc71" if x > 0 else "#e74c3c" for x in sens_df["10yr Profit"]],
-            text=[f"{v:,.0f} NOK" for v in sens_df["10yr Profit"]], textposition="outside",
-        ))
-        fig_sens.update_layout(
-            title="10-Year Profit by Cycle Length",
-            xaxis_title="Cycle Length", yaxis_title="Cumulative Profit (NOK)",
-        )
-        # Mark current cycle length
-        current_cycle_label = f"{s_cycle_length}mo"
-        if current_cycle_label in sens_df["Cycle Length"].values:
-            fig_sens.add_vline(
-                x=sens_df[sens_df["Cycle Length"] == current_cycle_label].index[0],
-                line_dash="dash", line_color="#f1c40f",
-                annotation_text=f"Current: {s_cycle_length}mo"
-            )
-        st.plotly_chart(fig_sens, use_container_width=True)
-
-    with sens_col2:
-        fig_be = go.Figure()
-        fig_be.add_trace(go.Bar(
-            x=sens_df["Cycle Length"], y=sens_df["Breakeven Month"],
-            marker_color="#3498db",
-            text=[f"{v:.0f}mo" for v in sens_df["Breakeven Month"]], textposition="outside",
-        ))
-        fig_be.update_layout(
-            title="Breakeven Month by Cycle Length",
-            xaxis_title="Cycle Length", yaxis_title="Months to Breakeven",
-            yaxis=dict(rangemode='tozero'),
-        )
-        st.plotly_chart(fig_be, use_container_width=True)
-
-    # Summary table
-    with st.expander("Full Scale Comparison Table"):
-        display_df = scale_df[["Fleet Label", "Customers Served", "Circular Profit (10yr)", "Linear Profit",
-                               "Profit Advantage", "Products Saved", "CO2 Saved (kg)"]].copy()
-        display_df.columns = ["Fleet", "Customers (10yr)", "Circular Profit", "Linear Profit",
-                              "Advantage", "Products Saved", "CO2 Saved"]
-        st.dataframe(display_df.style.format({
-            "Customers (10yr)": "{:,}", "Circular Profit": "{:,.0f} NOK", "Linear Profit": "{:,.0f} NOK",
-            "Advantage": "{:+,.0f} NOK", "Products Saved": "{:,}", "CO2 Saved": "{:,.0f} kg",
-        }), use_container_width=True, hide_index=True)
-
-    # Model parameters summary
-    with st.expander("Current Model Parameters"):
-        params_col1, params_col2, params_col3 = st.columns(3)
-        with params_col1:
-            st.markdown("**Pricing**")
-            st.write(f"- Linear Price: {s_linear_price:,} NOK")
-            st.write(f"- Monthly Lease: {s_lease_price:,} NOK")
-        with params_col2:
-            st.markdown("**Costs**")
-            st.write(f"- Manufacturing: {s_mfg_cost:,} NOK")
-            st.write(f"- Logistics/cycle: {s_logistics:,} NOK")
-            st.write(f"- Repair/month: {s_repair_cost:,} NOK")
-        with params_col3:
-            st.markdown("**Operations**")
-            st.write(f"- Fleet Size: {s_fleet_size:,}")
-            st.write(f"- Utilization: {s_utilization*100:.0f}%")
-            st.write(f"- Cycle Length: {s_cycle_length} months")
+        final_profit = cumulative_profit[-1]
+        st.caption(f"5-year projection with {fleet_needed:,} unit fleet. Final cumulative profit: **{final_profit:,.0f} NOK**")
 
 # ============================================================
 # VIEW: DESIGN
