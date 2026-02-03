@@ -129,15 +129,28 @@ revenue_per_customer = lease_price * lease_term
 
 ## Deployment
 
-**Streamlit Cloud (recommended):**
-1. Go to share.streamlit.io
-2. Connect GitHub repo (must be public or grant org access)
-3. Deploy `app.py` from `main` branch
+### Hugging Face Spaces (Primary)
 
-**Local:**
+**IMPORTANT: Always deploy after each iteration!**
+
+After making any changes, commit and push to HF:
+```bash
+git add <changed-files>
+git commit -m "Description
+
+Co-Authored-By: Claude Opus 4.5 <noreply@anthropic.com>"
+git push hf main
+```
+
+Live at: https://huggingface.co/spaces/Liisdotcom/simulator
+
+Use `/deploy-hf` skill or manually run the commands above.
+
+### Local Development
 ```bash
 pip install -r requirements.txt
-streamlit run app.py
+streamlit run app.py           # Main dashboard
+streamlit run strategy_v2.py   # C-Level strategy view (draft)
 ```
 
 ## Tech Stack
