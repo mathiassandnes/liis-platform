@@ -243,58 +243,55 @@ else:
 
 
 # ============================================================
-# SHARED PRODUCT HEADER (compact)
+# SHARED PRODUCT HEADER & EXECUTIVE SUMMARY
+# (Hidden for Strategy view - it has its own clean layout)
 # ============================================================
-header_col1, header_col2 = st.columns([1, 3])
+if selected_view != "Strategy":
+    header_col1, header_col2 = st.columns([1, 3])
 
-with header_col1:
-    if "image_url" in product_info:
-        st.image(product_info["image_url"], width=200)
+    with header_col1:
+        if "image_url" in product_info:
+            st.image(product_info["image_url"], width=200)
 
-with header_col2:
-    st.subheader(product_info["name"])
-    st.caption(f"**{product_info['brand']}** | Retail: €{retail_price:,} | Lease: €{lease_price}/mo (€{total_lease_cost} total)")
+    with header_col2:
+        st.subheader(product_info["name"])
+        st.caption(f"**{product_info['brand']}** | Retail: €{retail_price:,} | Lease: €{lease_price}/mo (€{total_lease_cost} total)")
 
-st.markdown("---")
+    st.markdown("---")
 
-# ============================================================
-# EXECUTIVE SUMMARY (visible in all views)
-# ============================================================
-st.markdown("**Executive Summary**")
+    # Executive Summary
+    st.markdown("**Executive Summary**")
 
-# Model Status Badge
-st.markdown(f'''
-<span style="background-color: {status_color}; color: white; padding: 0.3rem 0.8rem;
-border-radius: 20px; font-weight: 600; font-size: 0.85rem;">
-Model: {model_status}</span>
-<span style="color: #888; margin-left: 1rem; font-size: 0.85rem;">
-{operating_margin:.1f}% margin across {max_cycles} cycles</span>
-''', unsafe_allow_html=True)
+    st.markdown(f'''
+    <span style="background-color: {status_color}; color: white; padding: 0.3rem 0.8rem;
+    border-radius: 20px; font-weight: 600; font-size: 0.85rem;">
+    Model: {model_status}</span>
+    <span style="color: #888; margin-left: 1rem; font-size: 0.85rem;">
+    {operating_margin:.1f}% margin across {max_cycles} cycles</span>
+    ''', unsafe_allow_html=True)
 
-# 5 KPI Metrics Row
-kpi_cols = st.columns(5)
-with kpi_cols[0]:
-    st.metric("A: Monthly Lease", f"€{lease_price}", help="Revenue driver")
-with kpi_cols[1]:
-    st.metric("B: Operating Margin", f"{operating_margin:.1f}%",
-              delta="healthy" if operating_margin >= 25 else "tight",
-              help="Lifecycle profit / revenue")
-with kpi_cols[2]:
-    st.metric("C: Manufacturing", f"€{mfg_cost}", help="First-cycle cost")
-with kpi_cols[3]:
-    st.metric("D: Recovery Rate", f"{eolrr:.1%}", help="Enables reuse cycles")
-with kpi_cols[4]:
-    st.metric("E: Max Cycles", f"{max_cycles}", help="Families per product")
+    kpi_cols = st.columns(5)
+    with kpi_cols[0]:
+        st.metric("A: Monthly Lease", f"€{lease_price}", help="Revenue driver")
+    with kpi_cols[1]:
+        st.metric("B: Operating Margin", f"{operating_margin:.1f}%",
+                  delta="healthy" if operating_margin >= 25 else "tight",
+                  help="Lifecycle profit / revenue")
+    with kpi_cols[2]:
+        st.metric("C: Manufacturing", f"€{mfg_cost}", help="First-cycle cost")
+    with kpi_cols[3]:
+        st.metric("D: Recovery Rate", f"{eolrr:.1%}", help="Enables reuse cycles")
+    with kpi_cols[4]:
+        st.metric("E: Max Cycles", f"{max_cycles}", help="Families per product")
 
-# Contextual insight based on status
-if model_status == "Loss":
-    st.error("Action needed: Raise lease price, reduce costs, or increase cycles.")
-elif model_status == "Break-even":
-    st.warning(f"Margin thin at {operating_margin:.1f}%. Review pricing or costs.")
-else:
-    st.success(f"Strong: {operating_margin:.1f}% margin, {eolrr:.0%} recovery, {max_cycles} cycles.")
+    if model_status == "Loss":
+        st.error("Action needed: Raise lease price, reduce costs, or increase cycles.")
+    elif model_status == "Break-even":
+        st.warning(f"Margin thin at {operating_margin:.1f}%. Review pricing or costs.")
+    else:
+        st.success(f"Strong: {operating_margin:.1f}% margin, {eolrr:.0%} recovery, {max_cycles} cycles.")
 
-st.markdown("---")
+    st.markdown("---")
 
 # ============================================================
 # VIEW: STRATEGY (C-Level)
