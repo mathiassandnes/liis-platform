@@ -1,134 +1,134 @@
-# BeSafe Bilseat Configuration
-# Child car seat for LiiS circular leasing model
+# BeSafe Beyond Configuration
+# Toddler car seat for LiiS circular leasing model
 
 product:
-  name: "BeSafe iZi Turn B i-Size"
+  name: "BeSafe Beyond"
   category: "car_seat"
-  description: "360° rotating car seat combining infant carrier and toddler seat, birth to 4 years"
+  description: "World's first car seat with rotation base approved up to 6 years (125 cm / 22 kg). Plus Test passed, ADAC 2024 highest safety rating."
   brand: "BeSafe"
   safety_standard: "UN R129 (i-Size)"
-  retail_price: 669              # EUR retail price
-  image_url: "https://zwergperten.de/media/b9/d0/1f/1763995780/11009873-metallicm-std.png"
-  product_url: "https://www.besafe.com/en/car-seats/baby-seats/izi-turn-b-i-size/"
+  retail_price: 550                 # ~5,500 NOK ≈ €550
+  image_url: "https://carseatninja.com/cdn/shop/files/11036240_BeSafe_Beyond_Fresh-Black-Cab_Base_Right_Reclined_Cushions.png?v=1716156694"
+  product_url: "https://www.besafe.com/no/bilstoler/smabarnstol/beyond/"
   features:
-    - "360° rotation for easy access"
-    - "Baby Shell™ insert for newborns"
-    - "Dynamic Force Absorber™ side impact"
-    - "10-way adjustable headrest"
-    - "Rear-facing to 105cm, forward-facing 88-105cm"
+    - "Rear-facing up to 125 cm / 6 years"
+    - "Side-to-side rotation with one-hand operation"
+    - "11-step adjustable headrest"
+    - "Extendable leg space up to 16 cm"
+    - "Plus Test passed — highest ADAC 2024 safety rating"
+    - "Modular base shared with baby seat (0-6 years)"
 
 design:
-  lifetime_years: 12          # Physical design life
-  use_cycle_years: 4          # Typical use per family (child 0-4)
-  max_cycles: 3               # Target reuse cycles
-  weight_kg: 15.5
+  lifetime_years: 15            # Easily replaceable parts extend life to 15 years
+  use_cycle_years: 5            # Typical use per family (6 months to ~5.5 years)
+  max_cycles: 3                 # Target reuse cycles
+  weight_kg: 5.5                # Seat only (base separate)
   main_materials:
-    - plastic_shell           # ABS/polycarbonate
-    - steel_isofix            # ISOFIX base
-    - foam_padding            # EPS impact foam
-    - fabric_cover            # Polyester/cotton blend
-    - harness_webbing         # Nylon webbing
+    - plastic_shell             # Polycarbonate/ABS
+    - steel_isofix              # ISOFIX base frame
+    - foam_padding              # EPS impact foam
+    - fabric_cover              # Mesh/polyester blend
+    - harness_webbing           # Nylon webbing
 
 costs:
   currency: "EUR"
   manufacturing_unit_cost: 100    # Cost to manufacture new unit (sum of materials + labor + overhead)
   refurbishment:
     grade_a: 11               # Wash + inspect only
-    grade_b: 44               # Parts replacement (harness €15, padding €10, clips €3, labor €16)
+    grade_b: 44               # Parts replacement (harness, padding, clips, labor)
     grade_c: 6                # Disassembly for recycling
   logistics:
     delivery: 8               # Delivery to customer
     return: 7                 # Return pickup
   recertification: 15         # Safety re-certification (included in Grade B)
 
-# NEW: Bill of Materials breakdown
+# Bill of Materials breakdown
 materials:
   bom:
     plastic_shell:
       name: "Plastic Shell (ABS)"
-      weight_kg: 5.2
+      weight_kg: 1.8
       virgin_cost_per_kg: 3.50
       recycled_cost_per_kg: 2.80
-      recycled_content_pct: 0.0    # Currently 0%, can increase
+      recycled_content_pct: 0.0
       recyclable: true
       recovery_value_per_kg: 0.50
     steel_isofix:
       name: "Steel ISOFIX Frame"
-      weight_kg: 3.1
+      weight_kg: 1.5
       virgin_cost_per_kg: 2.00
       recycled_cost_per_kg: 1.60
-      recycled_content_pct: 0.20   # 20% recycled steel
+      recycled_content_pct: 0.20
       recyclable: true
       recovery_value_per_kg: 0.80
     foam_padding:
       name: "EPS Foam Padding"
-      weight_kg: 2.0
+      weight_kg: 0.8
       cost_per_kg: 8.00
       recyclable: false
     fabric_cover:
-      name: "Fabric Cover"
-      weight_kg: 1.5
+      name: "Fabric Cover (Mesh)"
+      weight_kg: 0.8
       cost_per_kg: 12.00
       recyclable: false
     harness:
       name: "Harness Assembly"
       weight_kg: 0.4
       cost_per_kg: 15.00
-      replacement_cost: 15.00      # Cost to replace during refurb
+      replacement_cost: 15.00
       recyclable: false
-  # Calculated totals (for reference)
-  total_weight_kg: 12.2
-  total_material_cost: 52.00       # Sum: 18.20 + 6.20 + 16.00 + 18.00 + 6.00
+  total_weight_kg: 5.3
+  total_material_cost: 31.50
 
-# NEW: Labor cost breakdown
+# Labor cost breakdown
 labor:
   manufacturing:
     hours_per_unit: 1.5
     hourly_rate: 25.00
     total: 37.50
   refurbishment:
-    grade_a_hours: 0.3             # Wash, inspect, QC
-    grade_b_hours: 1.2             # Disassemble, replace parts, reassemble, QC
+    grade_a_hours: 0.3
+    grade_b_hours: 1.2
     hourly_rate: 22.00
   qc:
     hours_per_unit: 0.25
     hourly_rate: 28.00
-    total: 7.00                    # Included in manufacturing total
+    total: 7.00
 
-# NEW: Overhead allocation
+# Overhead allocation
 overhead:
-  manufacturing_per_unit: 10.50    # Factory, equipment depreciation, utilities
-  # Note: 52 (materials) + 37.50 (labor) + 10.50 (overhead) = 100 (manufacturing_unit_cost)
+  manufacturing_per_unit: 10.50
 
 cti_parameters:
-  target_eolrr: 0.85          # 85% recovery rate target
-  target_pri_year2: 0.30      # 30% virgin material by Year 2
-  reusability_index: 0.85     # High - designed for extended use
-  remanufacturability_index: 0.75  # Medium-high - harness/padding replaceable
-  recyclability_index: 0.60   # Medium - mixed materials, metal recoverable
+  target_eolrr: 0.85
+  target_pri_year2: 0.30
+  reusability_index: 0.90          # High — modular design, light weight
+  remanufacturability_index: 0.80  # High — replaceable parts, separate base
+  recyclability_index: 0.55        # Medium — mixed materials
 
 return_assumptions:
-  return_rate: 0.90           # 90% of units returned (strong logistics)
+  return_rate: 0.90
   grade_distribution:
-    a: 0.80                   # 80% reusable as-is (good product durability)
-    b: 0.15                   # 15% need refurbishment
-    c: 0.05                   # 5% scrap only
-  months_until_return: 48     # Average months before return
+    a: 0.80
+    b: 0.15
+    c: 0.05
+  months_until_return: 60          # ~5 years per family
 
 environmental:
-  co2_manufacturing_kg: 7.3   # CO2 per new unit manufactured
-  co2_refurbishment_kg: 2.1   # CO2 per refurbishment
-  co2_logistics_kg: 1.2       # CO2 per delivery/return cycle
-  water_manufacturing_l: 250  # Water per new unit
-  water_refurbishment_l: 30   # Water per refurbishment (washing)
+  co2_manufacturing_kg: 4.5        # Lower than iZi Turn due to lighter weight
+  co2_refurbishment_kg: 1.5
+  co2_logistics_kg: 1.2
+  water_manufacturing_l: 150
+  water_refurbishment_l: 25
 
 pricing:
-  lease_monthly: 25           # EUR per month
-  lease_term_months: 24       # Standard lease term
-  deposit: 0                  # Deposit-free model
+  lease_monthly: 25
+  lease_term_months: 24
+  deposit: 0
 
 notes:
-  - "ISOFIX mechanism can be re-certified for 2nd/3rd cycle"
-  - "Main wear points: harness webbing, padding, plastic clips"
-  - "Safety certification required between cycles (cost included in Grade B)"
-  - "12-year design life based on BeSafe engineering specs"
+  - "Modular base shared between baby and toddler seat reduces total material use"
+  - "5.5 kg seat weight — significantly lighter than competitors"
+  - "Plus Test passed and ADAC 2024 highest safety rating (1.3)"
+  - "Main wear points: harness webbing, mesh cover, foam padding"
+  - "15-year design life based on BeSafe replaceable parts strategy"

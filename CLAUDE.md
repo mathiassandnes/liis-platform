@@ -14,7 +14,9 @@ simulator/
 ├── products/
 │   ├── besafe/config.yaml # BeSafe iZi Turn car seat (€669 retail)
 │   └── hamax/config.yaml  # Hamax Outback trailer (€999 retail)
-├── .streamlit/config.toml # Dark theme config
+├── STYLE_GUIDE.md         # LiiS brand colors, fonts, chart theming
+├── liis branding/         # Brand assets (Futura font, logos, palette)
+├── .streamlit/config.toml # LiiS light theme config
 ├── requirements.txt       # Python dependencies
 └── .claude/skills/        # Claude skills for common tasks
 ```
@@ -110,7 +112,8 @@ return_assumptions:
 1. Find appropriate section in `app.py` (sections numbered 1-7)
 2. Add new section with header and charts
 3. Use existing patterns: `go.Figure()`, `st.columns()`, `st.metric()`
-4. Follow dark theme colors: green=#2ecc71, red=#e74c3c, blue=#3498db
+4. **Follow `STYLE_GUIDE.md`** — use COLORS dict and LIIS_LAYOUT for all charts
+5. Key colors: primary=`#124b5f`, secondary=`#785964`, negative=`#a0444a`, warning=`#c87941`
 
 ### Modify sliders
 1. Sliders defined in "SIDEBAR CONTROLS" section (~line 115)
@@ -156,7 +159,7 @@ streamlit run strategy_v2.py   # C-Level strategy view (draft)
 ## Tech Stack
 
 - **Streamlit** - Dashboard framework
-- **Plotly** - Interactive charts (dark theme: `plotly_dark`)
+- **Plotly** - Interactive charts (custom `liis` template, light theme)
 - **Pandas** - Data manipulation
 - **PyYAML** - Config file parsing
 
@@ -165,7 +168,7 @@ streamlit run strategy_v2.py   # C-Level strategy view (draft)
 1. **Per-product focus** - Show economics for single product over its lifecycle
 2. **Circular vs Linear** - Always compare both models
 3. **Interactive exploration** - Sliders update all charts in real-time
-4. **Dark theme** - Professional appearance, easier on eyes
+4. **LiiS brand theme** - Light, airy palette per `STYLE_GUIDE.md` (bg: `#f9fcf3`, teal/mauve accents)
 5. **Real data** - Use actual retail prices and product images
 
 ## Files to Know
@@ -174,5 +177,6 @@ streamlit run strategy_v2.py   # C-Level strategy view (draft)
 |------|---------|--------------|
 | `app.py` | All dashboard code | Adding features, charts, sliders |
 | `products/*/config.yaml` | Product data | Adding products, updating costs |
+| `STYLE_GUIDE.md` | Brand colors & rules | Adding any UI/charts |
 | `.streamlit/config.toml` | Theme settings | Changing colors |
 | `requirements.txt` | Dependencies | Adding Python packages |

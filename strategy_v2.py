@@ -10,8 +10,39 @@ import plotly.graph_objects as go
 import pandas as pd
 import plotly.io as pio
 
-# Set Plotly to dark theme
-pio.templates.default = "plotly_dark"
+# ── LiiS Brand Palette ──
+COLORS = {
+    "bg": "#f9fcf3",
+    "surface": "#ffffff",
+    "surface_alt": "#eef5e6",
+    "primary": "#124b5f",
+    "secondary": "#785964",
+    "text": "#1a1a2e",
+    "text_muted": "#4a5568",
+    "text_subtle": "#718096",
+    "border": "#d1ddc8",
+    "positive": "#124b5f",
+    "negative": "#a0444a",
+    "warning": "#c87941",
+    "info": "#4a7c9b",
+}
+CHART_COLORS = ["#124b5f", "#785964", "#2a7f62", "#c87941", "#4a7c9b", "#a0444a"]
+
+LIIS_LAYOUT = dict(
+    paper_bgcolor=COLORS["bg"],
+    plot_bgcolor=COLORS["surface"],
+    font=dict(family="Futura, Century Gothic, Arial, sans-serif", color=COLORS["text"]),
+    xaxis=dict(gridcolor="#e2e8f0", zerolinecolor=COLORS["border"]),
+    yaxis=dict(gridcolor="#e2e8f0", zerolinecolor=COLORS["border"]),
+    colorway=CHART_COLORS,
+    legend=dict(orientation="h", yanchor="bottom", y=1.02),
+    hovermode="x unified",
+)
+
+liis_template = pio.templates["plotly"]
+liis_template.layout.update(LIIS_LAYOUT)
+pio.templates["liis"] = liis_template
+pio.templates.default = "liis"
 
 # Page config
 st.set_page_config(
@@ -20,49 +51,51 @@ st.set_page_config(
     layout="wide",
 )
 
-# Custom CSS
-st.markdown("""
+# Custom CSS — LiiS brand
+st.markdown(f"""
 <style>
-    .main-header {
-        background: linear-gradient(135deg, #1a472a 0%, #2ecc71 100%);
+    .main-header {{
+        background: linear-gradient(135deg, {COLORS['primary']} 0%, #1a6b7a 100%);
         padding: 1.5rem 2rem;
         border-radius: 12px;
         margin-bottom: 1.5rem;
-        box-shadow: 0 4px 20px rgba(46, 204, 113, 0.3);
-    }
-    .main-header h1 { color: white; margin: 0; font-size: 2rem; }
-    .main-header p { color: rgba(255,255,255,0.9); margin: 0.5rem 0 0 0; }
-    [data-testid="stMetricValue"] { font-size: 2rem; }
-    .hero-metric {
-        background: linear-gradient(135deg, #2c3e50 0%, #34495e 100%);
+    }}
+    .main-header h1 {{ color: white; margin: 0; font-size: 2rem; font-family: Futura, Century Gothic, Arial, sans-serif; }}
+    .main-header p {{ color: rgba(255,255,255,0.9); margin: 0.5rem 0 0 0; }}
+    [data-testid="stMetricValue"] {{ font-size: 2rem; color: {COLORS['primary']}; }}
+    .hero-metric {{
+        background: {COLORS['surface']};
         padding: 1.5rem;
         border-radius: 12px;
-        border-left: 4px solid #2ecc71;
+        border-left: 4px solid {COLORS['primary']};
+        border: 1px solid {COLORS['border']};
+        border-left: 4px solid {COLORS['primary']};
         margin-bottom: 1rem;
-    }
-    .hero-metric h2 { color: #2ecc71; margin: 0; font-size: 2.5rem; }
-    .hero-metric p { color: #888; margin: 0.3rem 0 0 0; font-size: 0.9rem; }
-    .tier-header {
-        color: #888;
+    }}
+    .hero-metric h2 {{ color: {COLORS['primary']}; margin: 0; font-size: 2.5rem; }}
+    .hero-metric p {{ color: {COLORS['text_subtle']}; margin: 0.3rem 0 0 0; font-size: 0.9rem; }}
+    .tier-header {{
+        color: {COLORS['text_subtle']};
         font-size: 0.75rem;
         text-transform: uppercase;
         letter-spacing: 1px;
         margin-bottom: 0.5rem;
-    }
-    .comparison-card {
-        background: #2c3e50;
+    }}
+    .comparison-card {{
+        background: {COLORS['surface']};
         padding: 1.5rem;
         border-radius: 12px;
         text-align: center;
-    }
-    .winner { border: 2px solid #2ecc71; }
+        border: 1px solid {COLORS['border']};
+    }}
+    .winner {{ border: 2px solid {COLORS['primary']}; }}
 </style>
 """, unsafe_allow_html=True)
 
 # Header
 st.markdown("""
 <div class="main-header">
-    <h1>💼 LiiS Strategy Dashboard</h1>
+    <h1>LiiS Strategy Dashboard</h1>
     <p>C-Level View — Portfolio Economics & Break-Even Analysis</p>
 </div>
 """, unsafe_allow_html=True)
@@ -168,7 +201,7 @@ with hero_col1:
     """, unsafe_allow_html=True)
 
 with hero_col2:
-    profit_color = "#2ecc71" if profit_portfolio > 0 else "#e74c3c"
+    profit_color = COLORS["positive"] if profit_portfolio > 0 else COLORS["negative"]
     st.markdown(f"""
     <div class="hero-metric">
         <p>TOTAL PORTFOLIO PROFIT</p>
@@ -243,20 +276,20 @@ comp_col1, comp_col2 = st.columns(2)
 with comp_col1:
     st.markdown(f"""
     <div class="comparison-card">
-        <p style="color: #888; margin: 0;">LINEAR MODEL</p>
-        <h2 style="color: #e74c3c; margin: 0.5rem 0;">{linear_breakeven_months} MONTHS</h2>
-        <p style="color: #888; margin: 0;">{linear_margin*100:.0f}% margin</p>
-        <p style="color: #666; font-size: 0.8rem; margin-top: 0.5rem;">Sell once, done</p>
+        <p style="color: {COLORS['text_subtle']}; margin: 0;">LINEAR MODEL</p>
+        <h2 style="color: {COLORS['negative']}; margin: 0.5rem 0;">{linear_breakeven_months} MONTHS</h2>
+        <p style="color: {COLORS['text_muted']}; margin: 0;">{linear_margin*100:.0f}% margin</p>
+        <p style="color: {COLORS['text_subtle']}; font-size: 0.8rem; margin-top: 0.5rem;">Sell once, done</p>
     </div>
     """, unsafe_allow_html=True)
 
 with comp_col2:
     st.markdown(f"""
     <div class="comparison-card winner">
-        <p style="color: #888; margin: 0;">CIRCULAR MODEL</p>
-        <h2 style="color: #2ecc71; margin: 0.5rem 0;">{breakeven_month} MONTHS</h2>
-        <p style="color: #2ecc71; margin: 0;">{operating_margin:.0f}% margin ← BETTER</p>
-        <p style="color: #666; font-size: 0.8rem; margin-top: 0.5rem;">Reuse {reuse_cycles}× per product</p>
+        <p style="color: {COLORS['text_subtle']}; margin: 0;">CIRCULAR MODEL</p>
+        <h2 style="color: {COLORS['primary']}; margin: 0.5rem 0;">{breakeven_month} MONTHS</h2>
+        <p style="color: {COLORS['primary']}; margin: 0;">{operating_margin:.0f}% margin</p>
+        <p style="color: {COLORS['text_subtle']}; font-size: 0.8rem; margin-top: 0.5rem;">Reuse {reuse_cycles}× per product</p>
     </div>
     """, unsafe_allow_html=True)
 
@@ -296,7 +329,7 @@ fig_cycles.add_trace(go.Scatter(
     y=chart_df["Revenue"],
     mode="lines+markers",
     name="Revenue per Product",
-    line=dict(color="#2ecc71", width=3),
+    line=dict(color=COLORS["positive"], width=3),
     marker=dict(size=8),
 ))
 
@@ -306,7 +339,7 @@ fig_cycles.add_trace(go.Scatter(
     y=chart_df["Blended Cost"],
     mode="lines+markers",
     name="Blended Cost per Product",
-    line=dict(color="#e74c3c", width=3),
+    line=dict(color=COLORS["negative"], width=3),
     marker=dict(size=8),
 ))
 
@@ -316,14 +349,14 @@ fig_cycles.add_trace(go.Scatter(
     y=chart_df["Total Cost"],
     mode="lines+markers",
     name="Total Cost per Product",
-    line=dict(color="#e74c3c", width=2, dash="dot"),
+    line=dict(color=COLORS["negative"], width=2, dash="dot"),
     marker=dict(size=6),
     opacity=0.6,
 ))
 
 # Mark current cycles
 fig_cycles.add_vline(
-    x=reuse_cycles, line_dash="dash", line_color="#f1c40f",
+    x=reuse_cycles, line_dash="dash", line_color=COLORS["warning"],
     annotation_text=f"Current: {reuse_cycles} cycles",
     annotation_position="top"
 )
@@ -403,18 +436,18 @@ with scale_col2:
         y=cumulative_profit,
         mode="lines",
         name="Cumulative Profit",
-        line=dict(color="#2ecc71", width=3),
+        line=dict(color=COLORS["positive"], width=3),
         fill="tozeroy",
-        fillcolor="rgba(46, 204, 113, 0.2)",
+        fillcolor="rgba(18, 75, 95, 0.15)",
     ))
 
     # Add zero line
-    fig_trajectory.add_hline(y=0, line_color="rgba(255,255,255,0.5)", line_width=1)
+    fig_trajectory.add_hline(y=0, line_color=COLORS["border"], line_width=1)
 
     # Mark cycle transitions
     for cycle_month in range(lease_term_months, 61, lease_term_months):
         fig_trajectory.add_vline(
-            x=cycle_month, line_dash="dot", line_color="rgba(255,255,255,0.3)",
+            x=cycle_month, line_dash="dot", line_color=COLORS["border"],
         )
 
     # Find and mark breakeven
@@ -424,7 +457,7 @@ with scale_col2:
                 x=[i], y=[cp],
                 mode="markers+text",
                 name="Breakeven",
-                marker=dict(size=12, color="#f1c40f", symbol="star"),
+                marker=dict(size=12, color=COLORS["warning"], symbol="star"),
                 text=["Breakeven"],
                 textposition="top center",
             ))
