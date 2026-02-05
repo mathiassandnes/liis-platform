@@ -76,7 +76,7 @@ import base64
 with open("liis branding/pasted-image-1.png", "rb") as f:
     logo_b64 = base64.b64encode(f.read()).decode()
 st.markdown(f'<img src="data:image/png;base64,{logo_b64}" style="height: 60px;">', unsafe_allow_html=True)
-st.title("Circular Economy Simulator")
+st.title("Circular Economy Transition")
 
 
 # Load product configs
@@ -629,12 +629,12 @@ elif selected_view == "Design":
     # Strategy foundation values
     s_cycles = st.session_state.strategy_reuse_cycles
 
-    # ── 4b. Hero metric: Recovery Rate ──
+    # ── 4b. Hero metric: Reuse Rate ──
     st.markdown(f"""
     <div style="text-align: center; padding: 2rem 1.5rem; background: {COLORS['surface']};
         border-radius: 10px; border: 1px solid {COLORS['border']};">
         <p style="color: {COLORS['text_muted']}; margin: 0 0 0.5rem 0;
-           font-size: 1.3rem; font-weight: 700;">Recovery Rate</p>
+           font-size: 1.3rem; font-weight: 700;">Reuse Rate</p>
         <p style="color: {COLORS['primary']}; margin: 0;
            font-size: 3rem; font-weight: 700;">{d_recovery_rate:.1%}</p>
         <p style="color: {COLORS['text_subtle']}; margin: 0.5rem 0 0 0;
