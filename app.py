@@ -468,7 +468,7 @@ if selected_view == "Strategy":
             xaxis_title="Months", yaxis_title="Cumulative Profit (NOK)",
             showlegend=False, yaxis=dict(separatethousands=True),
         )
-        st.plotly_chart(fig_be)
+        st.plotly_chart(fig_be, use_container_width=True)
 
     st.markdown("---")
 
@@ -521,7 +521,7 @@ if selected_view == "Strategy":
         yaxis_title="NOK", showlegend=False,
         yaxis=dict(separatethousands=True),
     )
-    st.plotly_chart(fig_rc)
+    st.plotly_chart(fig_rc, use_container_width=True)
 
     mfg_share = s_mfg_cost / reuse_cycles if reuse_cycles > 0 else s_mfg_cost
     st.caption(f"Blended cost breakdown: Mfg share {sfmt(mfg_share)} + logistics {sfmt(logistics_per_cycle)} + repair {sfmt(repair_per_cycle)} = **{sfmt(blended_cost_per_product)} NOK** per product per cycle")
@@ -598,7 +598,7 @@ if selected_view == "Strategy":
                 xaxis_title="Months", yaxis_title="Cumulative Profit (NOK)",
                 showlegend=False, yaxis=dict(separatethousands=True),
             )
-            st.plotly_chart(fig_trajectory)
+            st.plotly_chart(fig_trajectory, use_container_width=True)
 
             final_profit = cumulative_profit[-1]
             st.caption(f"5-year projection with {sfmt(fleet_needed)} unit fleet. Final cumulative profit: **{sfmt(final_profit)} NOK**")
@@ -693,7 +693,7 @@ elif selected_view == "Design":
     )
     fig_grades.update_traces(texttemplate='%{text:.1f}%', textposition='outside')
     fig_grades.update_layout(showlegend=False, yaxis_title="% of Returns", yaxis=dict(range=[0, 100]))
-    st.plotly_chart(fig_grades)
+    st.plotly_chart(fig_grades, use_container_width=True)
 
     st.info(f"**Design insight:** At {st.session_state.design_damage_rate}% damage rate with repairability score "
             f"{st.session_state.design_repairability}/10, "
@@ -754,7 +754,7 @@ elif selected_view == "Design":
         yaxis_title="",
         showlegend=False,
     )
-    st.plotly_chart(fig_failure)
+    st.plotly_chart(fig_failure, use_container_width=True)
 
     st.caption("Prioritize design improvements on high-failure components to reduce damage rate and repair costs.")
 
@@ -845,7 +845,7 @@ elif selected_view == "Logistics":
         )
         fig_grades.update_traces(texttemplate='%{text:.0f}%', textposition='outside')
         fig_grades.update_layout(showlegend=False, yaxis_title="% of Returns")
-        st.plotly_chart(fig_grades)
+        st.plotly_chart(fig_grades, use_container_width=True)
 
     with grade_col2:
         st.subheader("Cost per Cycle")
@@ -867,7 +867,7 @@ elif selected_view == "Logistics":
         fig_cycle.add_trace(go.Bar(name="Logistics", x=df_cycle_costs["Cycle"], y=df_cycle_costs["Logistics"],
                                    marker_color=COLORS["secondary"], text=[f"€{v:.0f}" for v in df_cycle_costs["Logistics"]], textposition="inside"))
         fig_cycle.update_layout(barmode="stack", yaxis_title="Cost (EUR)", legend=dict(orientation="h", yanchor="bottom", y=1.02))
-        st.plotly_chart(fig_cycle)
+        st.plotly_chart(fig_cycle, use_container_width=True)
 
     st.markdown(f"**Key insight:** Cycle 1 costs **€{new_unit_cost:.0f}**. Cycles 2+ cost **€{refurb_unit_cost:.0f}** ({(1-refurb_unit_cost/new_unit_cost)*100:.0f}% reduction)")
 
@@ -915,7 +915,7 @@ elif selected_view == "Logistics":
         xaxis_title="",
         legend=dict(orientation="h", yanchor="bottom", y=1.02),
     )
-    st.plotly_chart(fig_products)
+    st.plotly_chart(fig_products, use_container_width=True)
 
     final_in_service = lifecycle_df.iloc[-1]["Products in Service"]
     final_lost = lifecycle_df.iloc[-1]["Products Lost"]
@@ -1015,7 +1015,7 @@ elif selected_view == "Sourcing":
                 totals={"marker": {"color": COLORS["info"]}},
             ))
             fig_waterfall.update_layout(title=f"Manufacturing Cost: €{mfg_cost:.0f}", yaxis_title="EUR", showlegend=False)
-            st.plotly_chart(fig_waterfall)
+            st.plotly_chart(fig_waterfall, use_container_width=True)
 
         with cost_col2:
             st.subheader("Bill of Materials")
@@ -1134,7 +1134,7 @@ elif selected_view == "Market":
     ))
     fig_customer.update_layout(title="Customer Cost vs Retail Price", xaxis_title="Monthly Lease Price (EUR)",
                                yaxis_title="Total Customer Cost (EUR)")
-    st.plotly_chart(fig_customer)
+    st.plotly_chart(fig_customer, use_container_width=True)
 
     if retail_price > 0 and total_lease_cost < retail_price:
         st.success(f"At €{lease_price}/mo, customers **save €{retail_price - total_lease_cost}** ({(retail_price - total_lease_cost)/retail_price*100:.0f}% less than buying)")
