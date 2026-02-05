@@ -68,6 +68,7 @@ st.markdown(f"""
     .stSuccess, .stInfo {{ border-radius: 8px; }}
     .stDataFrame {{ border-radius: 8px; }}
     .streamlit-expanderHeader {{ border-radius: 8px; }}
+    [data-testid="stSidebar"] > div:first-child {{ padding-top: 1rem; }}
 </style>
 """, unsafe_allow_html=True)
 
