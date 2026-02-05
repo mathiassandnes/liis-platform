@@ -343,7 +343,7 @@ def calculate_breakeven_months(portfolio, monthly_lease, mfg_cost_nok, lease_ter
 # VIEW: STRATEGY (C-Level)
 # ============================================================
 if selected_view == "Strategy":
-    st.header("Strategy: Portfolio Economics")
+    st.header("Portfolio Economics")
 
     # Get Strategy slider values
     portfolio_size = st.session_state.strategy_portfolio
@@ -384,15 +384,15 @@ if selected_view == "Strategy":
     with t1_left:
         st.markdown(f"""
         <div style="text-align: center; padding: 1.5rem; background: {COLORS['surface']}; border-radius: 10px; border: 1px solid {COLORS['border']};">
-            <p style="color: {COLORS['text_muted']}; margin: 0 0 0.3rem 0; font-size: 0.95rem; font-weight: 700;">Break Even Period</p>
-            <p style="color: {COLORS['primary']}; margin: 0; font-size: 2.2rem; font-weight: 700;">{be_display} <span style="font-size: 1rem; font-weight: 400; color: {COLORS['text_subtle']};">months</span></p>
+            <p style="color: {COLORS['text_muted']}; margin: 0 0 0.5rem 0; font-size: 1.3rem; font-weight: 700;">Break Even Period</p>
+            <p style="color: {COLORS['primary']}; margin: 0; font-size: 3rem; font-weight: 700;">{be_display} <span style="font-size: 1.2rem; font-weight: 400; color: {COLORS['text_subtle']};">months</span></p>
         </div>
         """, unsafe_allow_html=True)
     with t1_right:
         st.markdown(f"""
         <div style="text-align: center; padding: 1.5rem; background: {COLORS['surface']}; border-radius: 10px; border: 1px solid {COLORS['border']};">
-            <p style="color: {COLORS['text_muted']}; margin: 0 0 0.3rem 0; font-size: 0.95rem; font-weight: 700;">Operating Margin</p>
-            <p style="color: {COLORS['primary']}; margin: 0; font-size: 2.2rem; font-weight: 700;">{operating_margin_strat:.0f}%</p>
+            <p style="color: {COLORS['text_muted']}; margin: 0 0 0.5rem 0; font-size: 1.3rem; font-weight: 700;">Operating Margin</p>
+            <p style="color: {COLORS['primary']}; margin: 0; font-size: 3rem; font-weight: 700;">{operating_margin_strat:.0f}%</p>
         </div>
         """, unsafe_allow_html=True)
 
@@ -401,6 +401,7 @@ if selected_view == "Strategy":
     # ============================================================
     # TIER 2: Revenue + Blended Cost (per product & portfolio)
     # ============================================================
+    st.subheader("Operating Efficiency")
     blended_cost_portfolio = portfolio_size * blended_cost_per_product
 
     # Row: Revenue
@@ -408,15 +409,15 @@ if selected_view == "Strategy":
     with r1_left:
         st.markdown(f"""
         <div style="text-align: center; padding: 1.5rem; background: {COLORS['surface']}; border-radius: 10px; border: 1px solid {COLORS['border']};">
-            <p style="color: {COLORS['text_muted']}; margin: 0 0 0.3rem 0; font-size: 0.85rem; font-weight: 700;">Revenue / Product</p>
-            <p style="color: {COLORS['primary']}; margin: 0; font-size: 1.8rem; font-weight: 600;">{sfmt(revenue_per_product)} <span style="font-size: 0.85rem; font-weight: 400; color: {COLORS['text_subtle']};">NOK</span></p>
+            <p style="color: {COLORS['text_muted']}; margin: 0 0 0.5rem 0; font-size: 1.2rem; font-weight: 700;">Revenue / Product</p>
+            <p style="color: {COLORS['primary']}; margin: 0; font-size: 2.4rem; font-weight: 600;">{sfmt(revenue_per_product)} <span style="font-size: 1.1rem; font-weight: 400; color: {COLORS['text_subtle']};">NOK</span></p>
         </div>
         """, unsafe_allow_html=True)
     with r1_right:
         st.markdown(f"""
         <div style="text-align: center; padding: 1.5rem; background: {COLORS['surface']}; border-radius: 10px; border: 1px solid {COLORS['border']};">
-            <p style="color: {COLORS['text_muted']}; margin: 0 0 0.3rem 0; font-size: 0.85rem; font-weight: 700;">Portfolio Revenue</p>
-            <p style="color: {COLORS['primary']}; margin: 0; font-size: 1.8rem; font-weight: 600;">{sfmt(revenue_portfolio)} <span style="font-size: 0.85rem; font-weight: 400; color: {COLORS['text_subtle']};">NOK</span></p>
+            <p style="color: {COLORS['text_muted']}; margin: 0 0 0.5rem 0; font-size: 1.2rem; font-weight: 700;">Portfolio Revenue</p>
+            <p style="color: {COLORS['primary']}; margin: 0; font-size: 2.4rem; font-weight: 600;">{sfmt(revenue_portfolio)} <span style="font-size: 1.1rem; font-weight: 400; color: {COLORS['text_subtle']};">NOK</span></p>
         </div>
         """, unsafe_allow_html=True)
 
@@ -427,15 +428,15 @@ if selected_view == "Strategy":
     with r2_left:
         st.markdown(f"""
         <div style="text-align: center; padding: 1.5rem; background: {COLORS['surface']}; border-radius: 10px; border: 1px solid {COLORS['border']};">
-            <p style="color: {COLORS['text_muted']}; margin: 0 0 0.3rem 0; font-size: 0.85rem; font-weight: 700;">Blended Cost / Product</p>
-            <p style="color: {COLORS['secondary']}; margin: 0; font-size: 1.8rem; font-weight: 600;">{sfmt(blended_cost_per_product)} <span style="font-size: 0.85rem; font-weight: 400; color: {COLORS['text_subtle']};">NOK</span></p>
+            <p style="color: {COLORS['text_muted']}; margin: 0 0 0.5rem 0; font-size: 1.2rem; font-weight: 700;">Blended Cost / Product</p>
+            <p style="color: {COLORS['secondary']}; margin: 0; font-size: 2.4rem; font-weight: 600;">{sfmt(blended_cost_per_product)} <span style="font-size: 1.1rem; font-weight: 400; color: {COLORS['text_subtle']};">NOK</span></p>
         </div>
         """, unsafe_allow_html=True)
     with r2_right:
         st.markdown(f"""
         <div style="text-align: center; padding: 1.5rem; background: {COLORS['surface']}; border-radius: 10px; border: 1px solid {COLORS['border']};">
-            <p style="color: {COLORS['text_muted']}; margin: 0 0 0.3rem 0; font-size: 0.85rem; font-weight: 700;">Portfolio Blended Cost</p>
-            <p style="color: {COLORS['secondary']}; margin: 0; font-size: 1.8rem; font-weight: 600;">{sfmt(blended_cost_portfolio)} <span style="font-size: 0.85rem; font-weight: 400; color: {COLORS['text_subtle']};">NOK</span></p>
+            <p style="color: {COLORS['text_muted']}; margin: 0 0 0.5rem 0; font-size: 1.2rem; font-weight: 700;">Portfolio Blended Cost</p>
+            <p style="color: {COLORS['secondary']}; margin: 0; font-size: 2.4rem; font-weight: 600;">{sfmt(blended_cost_portfolio)} <span style="font-size: 1.1rem; font-weight: 400; color: {COLORS['text_subtle']};">NOK</span></p>
         </div>
         """, unsafe_allow_html=True)
 
@@ -548,8 +549,6 @@ if selected_view == "Strategy":
     mfg_share = s_mfg_cost / reuse_cycles if reuse_cycles > 0 else s_mfg_cost
     st.caption(f"Blended cost breakdown: Mfg share {sfmt(mfg_share)} + logistics {sfmt(logistics_per_cycle)} + repair {sfmt(repair_per_cycle)} = **{sfmt(blended_cost_per_product)} NOK** per product per cycle")
 
-    st.markdown("---")
-
     # ============================================================
     # AT SCALE (hidden — set show_at_scale=True to re-enable)
     # ============================================================
@@ -626,8 +625,6 @@ if selected_view == "Strategy":
 
             final_profit = cumulative_profit[-1]
             st.caption(f"5-year projection with {sfmt(fleet_needed)} unit fleet. Final cumulative profit: **{sfmt(final_profit)} NOK**")
-
-        st.markdown("---")
 
 
 # ============================================================
@@ -1087,12 +1084,3 @@ elif selected_view == "Market":
     | Flexibility to upgrade | CTI-certified process |
     """)
 
-# ============================================================
-# FOOTER
-# ============================================================
-st.markdown("---")
-st.markdown(
-    f"**Product:** {config['product']['name']} | "
-    f"**View:** {selected_view} | "
-    f"**Max Cycles:** {max_cycles}"
-)
