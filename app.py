@@ -686,16 +686,20 @@ elif selected_view == "Design":
         "Refurb Cost": [int(d_repair_cost * 0.25), int(d_repair_cost), config["costs"]["refurbishment"]["grade_c"]],
     })
 
-    fig_grades = go.Figure(go.Bar(
+    fig_grades = go.Figure()
+    fig_grades.add_trace(go.Bar(
         x=grades_df["Grade"],
         y=grades_df["Percentage"],
         marker_color=[COLORS["positive"], COLORS["warning"], COLORS["negative"]],
         text=[f"{v:.1f}%" for v in grades_df["Percentage"]],
         textposition="outside",
     ))
-    fig_grades.update_layout(title="Return Grade Distribution", showlegend=False,
-                             yaxis_title="% of Returns", yaxis=dict(range=[0, 105]))
-    st.plotly_chart(fig_grades, use_container_width=True)
+    fig_grades.update_layout(
+        title="Return Grade Distribution", showlegend=False,
+        xaxis=dict(type="category"), yaxis_title="% of Returns",
+        yaxis=dict(autorange=True), hovermode="closest",
+    )
+    st.plotly_chart(fig_grades, use_container_width=True, config={"displayModeBar": False})
 
     st.info(f"**Design insight:** At {st.session_state.design_damage_rate}% damage rate with repairability score "
             f"{st.session_state.design_repairability}/10, "
@@ -840,16 +844,20 @@ elif selected_view == "Logistics":
             "Refurb Cost": [refurb_a, refurb_b, config["costs"]["refurbishment"]["grade_c"]],
         })
 
-        fig_grades = go.Figure(go.Bar(
+        fig_grades = go.Figure()
+        fig_grades.add_trace(go.Bar(
             x=grades_df["Grade"],
             y=grades_df["Percentage"],
             marker_color=[COLORS["positive"], COLORS["warning"], COLORS["negative"]],
             text=[f"{v:.0f}%" for v in grades_df["Percentage"]],
             textposition="outside",
         ))
-        fig_grades.update_layout(title="Return Grade Distribution", showlegend=False,
-                                 yaxis_title="% of Returns")
-        st.plotly_chart(fig_grades, use_container_width=True)
+        fig_grades.update_layout(
+            title="Return Grade Distribution", showlegend=False,
+            xaxis=dict(type="category"), yaxis_title="% of Returns",
+            yaxis=dict(autorange=True), hovermode="closest",
+        )
+        st.plotly_chart(fig_grades, use_container_width=True, config={"displayModeBar": False})
 
     with grade_col2:
         st.subheader("Cost per Cycle")
