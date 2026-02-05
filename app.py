@@ -101,7 +101,7 @@ selected_product = st.sidebar.selectbox(
 config = products[selected_product]
 
 if "image_url" in products[selected_product].get("product", {}):
-    st.sidebar.image(products[selected_product]["product"]["image_url"], width=None)
+    st.sidebar.image(products[selected_product]["product"]["image_url"], width="stretch")
 
 st.sidebar.markdown("---")
 st.sidebar.header("View")
