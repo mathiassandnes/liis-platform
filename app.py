@@ -6,7 +6,6 @@ Run with: streamlit run app.py
 """
 
 import streamlit as st
-import plotly.express as px
 import plotly.graph_objects as go
 import pandas as pd
 from pathlib import Path
@@ -687,13 +686,15 @@ elif selected_view == "Design":
         "Refurb Cost": [int(d_repair_cost * 0.25), int(d_repair_cost), config["costs"]["refurbishment"]["grade_c"]],
     })
 
-    fig_grades = px.bar(
-        grades_df, x="Grade", y="Percentage", color="Grade",
-        color_discrete_map={"A (Clean only)": COLORS["positive"], "B (Repair needed)": COLORS["warning"], "C (Scrap)": COLORS["negative"]},
-        title="Return Grade Distribution", text="Percentage",
-    )
-    fig_grades.update_traces(texttemplate='%{text:.1f}%', textposition='outside')
-    fig_grades.update_layout(showlegend=False, yaxis_title="% of Returns", yaxis=dict(range=[0, 100]), hovermode="closest")
+    fig_grades = go.Figure(go.Bar(
+        x=grades_df["Grade"],
+        y=grades_df["Percentage"],
+        marker_color=[COLORS["positive"], COLORS["warning"], COLORS["negative"]],
+        text=[f"{v:.1f}%" for v in grades_df["Percentage"]],
+        textposition="outside",
+    ))
+    fig_grades.update_layout(title="Return Grade Distribution", showlegend=False,
+                             yaxis_title="% of Returns", yaxis=dict(range=[0, 105]))
     st.plotly_chart(fig_grades, use_container_width=True)
 
     st.info(f"**Design insight:** At {st.session_state.design_damage_rate}% damage rate with repairability score "
@@ -839,13 +840,15 @@ elif selected_view == "Logistics":
             "Refurb Cost": [refurb_a, refurb_b, config["costs"]["refurbishment"]["grade_c"]],
         })
 
-        fig_grades = px.bar(
-            grades_df, x="Grade", y="Percentage", color="Grade",
-            color_discrete_map={"A (Reusable)": COLORS["positive"], "B (Refurbish)": COLORS["warning"], "C (Scrap)": COLORS["negative"]},
-            title="Return Grade Distribution", text="Percentage",
-        )
-        fig_grades.update_traces(texttemplate='%{text:.0f}%', textposition='outside')
-        fig_grades.update_layout(showlegend=False, yaxis_title="% of Returns", hovermode="closest")
+        fig_grades = go.Figure(go.Bar(
+            x=grades_df["Grade"],
+            y=grades_df["Percentage"],
+            marker_color=[COLORS["positive"], COLORS["warning"], COLORS["negative"]],
+            text=[f"{v:.0f}%" for v in grades_df["Percentage"]],
+            textposition="outside",
+        ))
+        fig_grades.update_layout(title="Return Grade Distribution", showlegend=False,
+                                 yaxis_title="% of Returns")
         st.plotly_chart(fig_grades, use_container_width=True)
 
     with grade_col2:
