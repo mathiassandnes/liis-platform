@@ -73,7 +73,7 @@ st.markdown(f"""
 
 # Header
 import base64
-with open("liis branding/pasted-image-1.png", "rb") as f:
+with open("liis branding/Gemini_Generated_Image_1su42d1su42d1su4.png", "rb") as f:
     logo_b64 = base64.b64encode(f.read()).decode()
 st.markdown(f'<img src="data:image/png;base64,{logo_b64}" style="height: 60px;">', unsafe_allow_html=True)
 st.title("Circular Economy Transition")
