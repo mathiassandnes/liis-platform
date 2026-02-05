@@ -101,7 +101,7 @@ selected_product = st.sidebar.selectbox(
 config = products[selected_product]
 
 if "image_url" in products[selected_product].get("product", {}):
-    st.sidebar.image(products[selected_product]["product"]["image_url"], width="stretch")
+    st.sidebar.image(products[selected_product]["product"]["image_url"], use_container_width=True)
 
 st.sidebar.markdown("---")
 st.sidebar.header("View")
@@ -187,15 +187,35 @@ if selected_view == "Strategy":
     st.session_state.mfg_cost = st.session_state.strategy_mfg_cost // 10
 
 elif selected_view == "Design":
-    st.sidebar.header("🎨 Design Controls")
-    refurb_pct = st.sidebar.slider(
-        "Products Needing Repair", 5, 50, int(st.session_state.refurb_needed_pct * 100), format="%d%%"
+    st.sidebar.header("Design Controls")
+    if "design_damage_rate" not in st.session_state:
+        st.session_state.design_damage_rate = 10
+    if "design_repairability" not in st.session_state:
+        st.session_state.design_repairability = 4
+    if "design_spare_parts" not in st.session_state:
+        st.session_state.design_spare_parts = 75
+
+    st.sidebar.slider(
+        "Expected Damage Rate", 0, 50,
+        key="design_damage_rate", format="%d%%",
+        help="% of products needing repair per cycle"
     )
-    st.session_state.refurb_needed_pct = refurb_pct / 100
-    return_rate_pct = st.sidebar.slider(
-        "Return Rate", 50, 100, int(st.session_state.return_rate * 100), format="%d%%"
+    st.sidebar.slider(
+        "Repairability Score", 1, 6,
+        key="design_repairability",
+        help="How easy to repair returned products (1=difficult, 6=very easy)"
     )
-    st.session_state.return_rate = return_rate_pct / 100
+    st.sidebar.slider(
+        "Spare Parts Availability", 0, 100,
+        key="design_spare_parts", format="%d%%",
+        help="% of components available in supply chain"
+    )
+
+    # Sync back to shared state so other views stay consistent
+    _damage = st.session_state.design_damage_rate / 100
+    _repair_factor = st.session_state.design_repairability / 6
+    _spare_factor = st.session_state.design_spare_parts / 100
+    st.session_state.refurb_needed_pct = _damage * _repair_factor * _spare_factor + (_damage - _damage * _repair_factor * _spare_factor)
 
 elif selected_view == "Logistics":
     st.sidebar.header("🚚 Logistics Controls")
@@ -271,7 +291,7 @@ else:
 # SHARED PRODUCT HEADER & EXECUTIVE SUMMARY
 # (Hidden for Strategy view - it has its own clean layout)
 # ============================================================
-if selected_view != "Strategy":
+if selected_view not in ("Strategy", "Design"):
     header_col1, header_col2 = st.columns([1, 3])
 
     with header_col1:
@@ -631,32 +651,118 @@ if selected_view == "Strategy":
 # VIEW: DESIGN
 # ============================================================
 elif selected_view == "Design":
-    st.header("Design: Product Design for Circularity")
-    st.markdown("*For product designers and sustainability officers*")
+    st.header("Product Design for Circularity")
 
-    # Design for Circularity metrics
-    st.subheader("Design Impact on Circular Economics")
+    # ── Design-specific calculations from 3 sliders ──
+    d_damage_rate = st.session_state.design_damage_rate / 100
+    d_repairability_factor = st.session_state.design_repairability / 6
+    d_spare_parts_factor = st.session_state.design_spare_parts / 100
 
-    design_cols = st.columns(4)
-    with design_cols[0]:
-        st.metric("EoLRR", f"{eolrr:.1%}", help="End-of-Life Recovery Rate")
-    with design_cols[1]:
-        st.metric("Grade A Rate", f"{grade_a_pct:.0%}", help="Products needing only cleaning")
-    with design_cols[2]:
-        st.metric("Repair Rate", f"{grade_b_pct:.0%}", help="Products needing parts replacement")
-    with design_cols[3]:
-        st.metric("Scrap Rate", f"{grade_c_pct:.0%}", help="Products that can't be reused")
+    d_grade_a_pct = 1 - d_damage_rate
+    d_grade_b_pct = d_damage_rate * d_repairability_factor * d_spare_parts_factor
+    d_grade_c_pct = d_damage_rate - d_grade_b_pct
+    d_recovery_rate = return_rate * (d_grade_a_pct + d_grade_b_pct)
+
+    # Repair cost affected by repairability (easier repair = cheaper)
+    base_repair = config["costs"]["refurbishment"]["grade_b"]
+    d_repair_cost = base_repair * (1.4 - d_repairability_factor * 0.8)
+
+    # Strategy foundation values
+    s_portfolio = st.session_state.strategy_portfolio
+    s_lease = st.session_state.strategy_monthly_lease
+    s_mfg = st.session_state.strategy_mfg_cost
+    s_cycles = st.session_state.strategy_reuse_cycles
+
+    # ── 4a. Foundation section ──
+    st.caption(f"Foundation: Built on C-Level Portfolio Decision  \n"
+               f"Product Portfolio: **{sfmt(s_portfolio)} units** | "
+               f"Monthly Lease: **{sfmt(s_lease)} NOK** | "
+               f"Mfg Cost: **{sfmt(s_mfg)} NOK** | "
+               f"Reuse Cycles: **{s_cycles}**")
+
+    st.markdown('<div style="margin-top: 1rem;"></div>', unsafe_allow_html=True)
+
+    # ── 4b. Hero metric: Recovery Rate ──
+    st.markdown(f"""
+    <div style="text-align: center; padding: 2rem 1.5rem; background: {COLORS['surface']};
+        border-radius: 10px; border: 1px solid {COLORS['border']};">
+        <p style="color: {COLORS['text_muted']}; margin: 0 0 0.5rem 0;
+           font-size: 1.3rem; font-weight: 700;">Recovery Rate</p>
+        <p style="color: {COLORS['primary']}; margin: 0;
+           font-size: 3rem; font-weight: 700;">{d_recovery_rate:.1%}</p>
+        <p style="color: {COLORS['text_subtle']}; margin: 0.5rem 0 0 0;
+           font-size: 0.95rem;">% of returned products that can be reused</p>
+    </div>
+    """, unsafe_allow_html=True)
+
+    st.markdown(f'<p style="text-align: center; color: {COLORS["text_subtle"]}; font-size: 0.85rem; margin-top: 0.5rem;">'
+                f'Affected by: Expected Damage Rate, Repairability Score, Spare Parts Availability</p>',
+                unsafe_allow_html=True)
+
+    st.markdown('<div style="margin-top: 1.5rem;"></div>', unsafe_allow_html=True)
+
+    # ── 4c. Supporting metrics (2x2 grid) ──
+    sup_left, sup_right = st.columns(2)
+
+    with sup_left:
+        st.markdown(f'<p style="color: {COLORS["text_muted"]}; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.5rem;">Repair & Recovery</p>', unsafe_allow_html=True)
+        # Repair Rate
+        st.markdown(f"""
+        <div style="text-align: center; padding: 1.5rem; background: {COLORS['surface']};
+            border-radius: 10px; border: 1px solid {COLORS['border']}; margin-bottom: 0.75rem;">
+            <p style="color: {COLORS['text_muted']}; margin: 0 0 0.5rem 0;
+               font-size: 1.2rem; font-weight: 700;">Repair Rate</p>
+            <p style="color: {COLORS['warning']}; margin: 0;
+               font-size: 2.4rem; font-weight: 700;">{d_grade_b_pct:.1%}</p>
+        </div>
+        """, unsafe_allow_html=True)
+        # Scrap Rate
+        st.markdown(f"""
+        <div style="text-align: center; padding: 1.5rem; background: {COLORS['surface']};
+            border-radius: 10px; border: 1px solid {COLORS['border']};">
+            <p style="color: {COLORS['text_muted']}; margin: 0 0 0.5rem 0;
+               font-size: 1.2rem; font-weight: 700;">Scrap Rate</p>
+            <p style="color: {COLORS['negative']}; margin: 0;
+               font-size: 2.4rem; font-weight: 700;">{d_grade_c_pct:.1%}</p>
+        </div>
+        """, unsafe_allow_html=True)
+
+    with sup_right:
+        st.markdown(f'<p style="color: {COLORS["text_muted"]}; font-size: 0.85rem; font-weight: 600; margin-bottom: 0.5rem;">Waste & Quality</p>', unsafe_allow_html=True)
+        # Grade A Rate
+        st.markdown(f"""
+        <div style="text-align: center; padding: 1.5rem; background: {COLORS['surface']};
+            border-radius: 10px; border: 1px solid {COLORS['border']}; margin-bottom: 0.75rem;">
+            <p style="color: {COLORS['text_muted']}; margin: 0 0 0.5rem 0;
+               font-size: 1.2rem; font-weight: 700;">Grade A Rate</p>
+            <p style="color: {COLORS['positive']}; margin: 0;
+               font-size: 2.4rem; font-weight: 700;">{d_grade_a_pct:.1%}</p>
+        </div>
+        """, unsafe_allow_html=True)
+        # Repair Cost per Unit
+        repair_cost_nok = d_repair_cost * 10  # EUR to NOK approx
+        st.markdown(f"""
+        <div style="text-align: center; padding: 1.5rem; background: {COLORS['surface']};
+            border-radius: 10px; border: 1px solid {COLORS['border']};">
+            <p style="color: {COLORS['text_muted']}; margin: 0 0 0.5rem 0;
+               font-size: 1.2rem; font-weight: 700;">Repair Cost per Unit</p>
+            <p style="color: {COLORS['secondary']}; margin: 0;
+               font-size: 2.4rem; font-weight: 700;">{sfmt(int(repair_cost_nok))} <span style="font-size: 1.1rem; font-weight: 400; color: {COLORS['text_subtle']};">NOK</span></p>
+            <p style="color: {COLORS['text_subtle']}; margin: 0.3rem 0 0 0;
+               font-size: 0.8rem;">(Affected by repairability score)</p>
+        </div>
+        """, unsafe_allow_html=True)
 
     st.markdown("---")
 
-    # Grade Distribution - Design Impact framing
+    # ── 4d. Chart 1: Design Choices → Return Grades ──
     st.subheader("Design Choices → Return Grades")
-    st.markdown("Better design for durability and repairability reduces the repair rate and increases Grade A returns.")
+    st.markdown("Better design for durability and repairability reduces the damage rate and increases Grade A returns.")
 
     grades_df = pd.DataFrame({
         "Grade": ["A (Clean only)", "B (Repair needed)", "C (Scrap)"],
-        "Percentage": [grade_a_pct * 100, grade_b_pct * 100, grade_c_pct * 100],
-        "Refurb Cost": [refurb_a, refurb_b, config["costs"]["refurbishment"]["grade_c"]],
+        "Percentage": [d_grade_a_pct * 100, d_grade_b_pct * 100, d_grade_c_pct * 100],
+        "Refurb Cost": [int(d_repair_cost * 0.25), int(d_repair_cost), config["costs"]["refurbishment"]["grade_c"]],
     })
 
     fig_grades = px.bar(
@@ -664,66 +770,117 @@ elif selected_view == "Design":
         color_discrete_map={"A (Clean only)": COLORS["positive"], "B (Repair needed)": COLORS["warning"], "C (Scrap)": COLORS["negative"]},
         title="Return Grade Distribution", text="Percentage",
     )
-    fig_grades.update_traces(texttemplate='%{text:.0f}%', textposition='outside')
+    fig_grades.update_traces(texttemplate='%{text:.1f}%', textposition='outside')
     fig_grades.update_layout(showlegend=False, yaxis_title="% of Returns")
     st.plotly_chart(fig_grades)
 
-    st.info(f"**Design insight:** Reducing repair rate from {grade_b_pct:.0%} to {max(5, grade_b_pct*100-10):.0f}% would save €{(grade_b_pct - max(0.05, grade_b_pct-0.10)) * refurb_b:.0f} per returned product.")
+    st.info(f"**Design insight:** At {st.session_state.design_damage_rate}% damage rate with repairability score "
+            f"{st.session_state.design_repairability}/6, "
+            f"**{d_grade_b_pct:.1%}** of products can be repaired while **{d_grade_c_pct:.1%}** are scrapped.")
 
     st.markdown("---")
 
-    # Material Composition Over Time
-    st.subheader("Material Composition Over Time")
-    st.markdown("How the product's material composition changes through repair cycles.")
+    # ── 4e. Chart 2: Part Failure Distribution ──
+    st.subheader("Part Failure Distribution")
+    st.markdown("Which components fail most frequently, driving repair costs.")
 
-    lifecycle_data = []
-    original_material_pct = 100
-    new_parts_added_pct = 0
-    parts_replaced_grade_a = 0.05
-    parts_replaced_grade_b = 0.20
+    # Use BOM component names if available, otherwise defaults
+    has_bom = "materials" in config and "bom" in config.get("materials", {})
+    if has_bom:
+        bom_keys = list(config["materials"]["bom"].keys())
+        bom_names = [config["materials"]["bom"][k].get("name", k) for k in bom_keys]
+        # Assign failure rates based on component type heuristics
+        failure_map = {
+            "wheels": 40, "tire": 40, "wheel": 40,
+            "fabric": 20, "canopy": 20, "cover": 20, "mesh": 20,
+            "hinge": 20, "joint": 20, "hitch": 15, "steel": 10,
+            "fastener": 10, "hardware": 10,
+            "foam": 8, "padding": 8,
+            "frame": 5, "aluminum": 5, "shell": 10, "plastic": 10,
+            "harness": 15,
+        }
+        raw_failures = []
+        for k in bom_keys:
+            name_lower = k.lower()
+            rate = 5  # default
+            for keyword, r in failure_map.items():
+                if keyword in name_lower:
+                    rate = r
+                    break
+            raw_failures.append(rate)
+        # Normalize to 100%
+        total_raw = sum(raw_failures)
+        failure_pcts = [r / total_raw * 100 for r in raw_failures]
+        failure_df = pd.DataFrame({"Component": bom_names, "Failure %": failure_pcts})
+    else:
+        failure_df = pd.DataFrame({
+            "Component": ["Wheels", "Fabric/Cover", "Joints/Hinges", "Fasteners", "Frame", "Other"],
+            "Failure %": [40, 20, 20, 10, 5, 5],
+        })
 
-    for cycle in range(0, max_cycles + 1):
-        if cycle == 0:
-            lifecycle_data.append({
-                "Cycle": "New",
-                "Original Material %": original_material_pct,
-                "New Parts Added %": new_parts_added_pct,
-            })
-        else:
-            parts_from_a = grade_a_pct * parts_replaced_grade_a * 100
-            parts_from_b = grade_b_pct * parts_replaced_grade_b * 100
-            new_parts_added_pct += parts_from_a + parts_from_b
-            original_material_pct = max(0, 100 - new_parts_added_pct)
+    failure_df = failure_df.sort_values("Failure %", ascending=True)
 
-            lifecycle_data.append({
-                "Cycle": f"Cycle {cycle}",
-                "Original Material %": original_material_pct,
-                "New Parts Added %": new_parts_added_pct,
-            })
-
-    lifecycle_df = pd.DataFrame(lifecycle_data)
-
-    fig_materials = go.Figure()
-    fig_materials.add_trace(go.Scatter(
-        x=lifecycle_df["Cycle"], y=lifecycle_df["Original Material %"],
-        name="Original Parts", mode="lines", fill="tozeroy",
-        line=dict(color=COLORS["primary"], width=0), fillcolor="rgba(18, 75, 95, 0.5)",
+    fig_failure = go.Figure(go.Bar(
+        x=failure_df["Failure %"],
+        y=failure_df["Component"],
+        orientation="h",
+        marker_color=COLORS["primary"],
+        text=[f"{v:.0f}%" for v in failure_df["Failure %"]],
+        textposition="outside",
     ))
-    fig_materials.add_trace(go.Scatter(
-        x=lifecycle_df["Cycle"],
-        y=lifecycle_df["Original Material %"] + lifecycle_df["New Parts Added %"],
-        name="Replacement Parts", mode="lines", fill="tonexty",
-        line=dict(color=COLORS["secondary"], width=0), fillcolor="rgba(120, 89, 100, 0.5)",
-    ))
-    fig_materials.update_layout(
-        yaxis_title="Material Composition (%)", yaxis_range=[0, 120],
-        legend=dict(orientation="h", yanchor="bottom", y=1.02),
+    fig_failure.update_layout(
+        xaxis_title="% of Total Failures",
+        yaxis_title="",
+        showlegend=False,
     )
-    st.plotly_chart(fig_materials)
+    st.plotly_chart(fig_failure)
 
-    final_original = lifecycle_df.iloc[-1]["Original Material %"]
-    final_new = lifecycle_df.iloc[-1]["New Parts Added %"]
-    st.info(f"After {max_cycles} cycles: **{final_original:.0f}%** original parts remain, **{final_new:.0f}%** replaced through repairs.")
+    st.caption("Prioritize design improvements on high-failure components to reduce damage rate and repair costs.")
+
+    st.markdown("---")
+
+    # ── 4f. Chart 3: Product Condition Degradation ──
+    st.subheader("Product Condition Degradation")
+    st.markdown("Estimated functional condition after each reuse cycle.")
+
+    gauge_cols = st.columns(s_cycles)
+    for i, col in enumerate(gauge_cols):
+        cycle_num = i + 1
+        functional_pct = (1 - d_damage_rate) ** cycle_num * 100
+        # Color gradient: green → amber → red
+        if functional_pct >= 80:
+            gauge_color = COLORS["positive"]
+        elif functional_pct >= 60:
+            gauge_color = COLORS["warning"]
+        else:
+            gauge_color = COLORS["negative"]
+
+        fig_gauge = go.Figure(go.Indicator(
+            mode="gauge+number",
+            value=functional_pct,
+            number={"suffix": "%", "font": {"size": 24}},
+            title={"text": f"Cycle {cycle_num}", "font": {"size": 14}},
+            gauge={
+                "axis": {"range": [0, 100], "tickwidth": 1},
+                "bar": {"color": gauge_color},
+                "bgcolor": COLORS["surface"],
+                "borderwidth": 1,
+                "bordercolor": COLORS["border"],
+                "steps": [
+                    {"range": [0, 60], "color": "rgba(160, 68, 74, 0.1)"},
+                    {"range": [60, 80], "color": "rgba(200, 121, 65, 0.1)"},
+                    {"range": [80, 100], "color": "rgba(18, 75, 95, 0.1)"},
+                ],
+            },
+        ))
+        fig_gauge.update_layout(
+            height=200,
+            margin=dict(t=40, b=10, l=20, r=20),
+        )
+        with col:
+            st.plotly_chart(fig_gauge, use_container_width=True)
+
+    st.caption(f"Acceptable for recovery rate of {d_recovery_rate:.0%}")
 
 # ============================================================
 # VIEW: LOGISTICS
