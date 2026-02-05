@@ -72,11 +72,11 @@ st.markdown(f"""
 """, unsafe_allow_html=True)
 
 # Header
-header_left, header_right = st.columns([3, 1])
-with header_left:
-    st.title("LiiS Circular Economy Simulator")
-with header_right:
-    st.image("liis branding/pasted-image-1.png", width=120)
+import base64
+with open("liis branding/pasted-image-1.png", "rb") as f:
+    logo_b64 = base64.b64encode(f.read()).decode()
+st.markdown(f'<img src="data:image/png;base64,{logo_b64}" style="height: 60px;">', unsafe_allow_html=True)
+st.title("Circular Economy Simulator")
 
 
 # Load product configs
@@ -290,56 +290,6 @@ else:
     model_status, status_color = "Loss", COLORS["negative"]
 
 
-# ============================================================
-# SHARED PRODUCT HEADER & EXECUTIVE SUMMARY
-# (Hidden for Strategy view - it has its own clean layout)
-# ============================================================
-if selected_view not in ("Strategy", "Design"):
-    header_col1, header_col2 = st.columns([1, 3])
-
-    with header_col1:
-        if "image_url" in product_info:
-            st.image(product_info["image_url"], width=200)
-
-    with header_col2:
-        st.subheader(product_info["name"])
-        st.caption(f"**{product_info['brand']}** | Retail: €{retail_price:,} | Lease: €{lease_price}/mo (€{total_lease_cost} total)")
-
-    st.markdown("---")
-
-    # Executive Summary
-    st.markdown("**Executive Summary**")
-
-    st.markdown(f'''
-    <span style="background-color: {status_color}; color: white; padding: 0.3rem 0.8rem;
-    border-radius: 20px; font-weight: 600; font-size: 0.85rem;">
-    Model: {model_status}</span>
-    <span style="color: {COLORS['text_subtle']}; margin-left: 1rem; font-size: 0.85rem;">
-    {operating_margin:.1f}% margin across {max_cycles} cycles</span>
-    ''', unsafe_allow_html=True)
-
-    kpi_cols = st.columns(5)
-    with kpi_cols[0]:
-        st.metric("A: Monthly Lease", f"€{lease_price}", help="Revenue driver")
-    with kpi_cols[1]:
-        st.metric("B: Operating Margin", f"{operating_margin:.1f}%",
-                  delta="healthy" if operating_margin >= 25 else "tight",
-                  help="Lifecycle profit / revenue")
-    with kpi_cols[2]:
-        st.metric("C: Manufacturing", f"€{mfg_cost}", help="First-cycle cost")
-    with kpi_cols[3]:
-        st.metric("D: Recovery Rate", f"{eolrr:.1%}", help="Enables reuse cycles")
-    with kpi_cols[4]:
-        st.metric("E: Max Cycles", f"{max_cycles}", help="Families per product")
-
-    if model_status == "Loss":
-        st.error("Action needed: Raise lease price, reduce costs, or increase cycles.")
-    elif model_status == "Break-even":
-        st.warning(f"Margin thin at {operating_margin:.1f}%. Review pricing or costs.")
-    else:
-        st.success(f"Strong: {operating_margin:.1f}% margin, {eolrr:.0%} recovery, {max_cycles} cycles.")
-
-    st.markdown("---")
 
 # ============================================================
 # HELPER: Break-even calculation
@@ -677,19 +627,7 @@ elif selected_view == "Design":
     d_repair_cost = base_repair * (1.4 - d_repairability_factor * 0.8)
 
     # Strategy foundation values
-    s_portfolio = st.session_state.strategy_portfolio
-    s_lease = st.session_state.strategy_monthly_lease
-    s_mfg = st.session_state.strategy_mfg_cost
     s_cycles = st.session_state.strategy_reuse_cycles
-
-    # ── 4a. Foundation section ──
-    st.caption(f"Foundation: Built on C-Level Portfolio Decision  \n"
-               f"Product Portfolio: **{sfmt(s_portfolio)} units** | "
-               f"Monthly Lease: **{sfmt(s_lease)} NOK** | "
-               f"Mfg Cost: **{sfmt(s_mfg)} NOK** | "
-               f"Reuse Cycles: **{s_cycles}**")
-
-    st.markdown('<div style="margin-top: 1rem;"></div>', unsafe_allow_html=True)
 
     # ── 4b. Hero metric: Recovery Rate ──
     st.markdown(f"""
