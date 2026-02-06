@@ -703,7 +703,7 @@ elif selected_view == "Design":
         title="Return Grade Distribution", showlegend=False,
         xaxis=dict(range=[0, 105], title="% of Returns"),
         yaxis=dict(type="category"),
-        height=250, hovermode="closest",
+        height=350, hovermode="closest",
     )
     st.plotly_chart(fig_grades, use_container_width=True, config={"displayModeBar": False})
 
