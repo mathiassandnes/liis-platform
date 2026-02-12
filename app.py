@@ -73,9 +73,6 @@ st.markdown(f"""
 
 # Header
 import base64
-with open("liis branding/image.png", "rb") as f:
-    logo_b64 = base64.b64encode(f.read()).decode()
-st.markdown(f'<img src="data:image/png;base64,{logo_b64}" style="height: 60px;">', unsafe_allow_html=True)
 st.title("Circular Economy Transition")
 
 
@@ -96,6 +93,9 @@ products = load_products()
 # ============================================================
 # SIDEBAR - Product Selection & View Selection
 # ============================================================
+with open("liis branding/image.png", "rb") as f:
+    logo_b64 = base64.b64encode(f.read()).decode()
+st.sidebar.markdown(f'<img src="data:image/png;base64,{logo_b64}" style="height: 44px; margin-bottom: 1rem;">', unsafe_allow_html=True)
 st.sidebar.header("View")
 selected_view = st.sidebar.selectbox(
     "Select stakeholder view",
