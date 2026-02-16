@@ -7,7 +7,7 @@ product:
   description: "World's first car seat with rotation base approved up to 6 years (125 cm / 22 kg). Plus Test passed, ADAC 2024 highest safety rating."
   brand: "BeSafe"
   safety_standard: "UN R129 (i-Size)"
-  retail_price: 550                 # ~5,500 NOK ≈ €550
+  retail_price: 6325                 # NOK retail price
   image_url: "https://carseatninja.com/cdn/shop/files/11036240_BeSafe_Beyond_Fresh-Black-Cab_Base_Right_Reclined_Cushions.png?v=1716156694"
   product_url: "https://www.besafe.com/no/bilstoler/smabarnstol/beyond/"
   features:
@@ -31,16 +31,16 @@ design:
     - harness_webbing           # Nylon webbing
 
 costs:
-  currency: "EUR"
-  manufacturing_unit_cost: 100    # Cost to manufacture new unit (sum of materials + labor + overhead)
+  currency: "NOK"
+  manufacturing_unit_cost: 1150    # Cost to manufacture new unit
   refurbishment:
-    grade_a: 11               # Wash + inspect only
-    grade_b: 44               # Parts replacement (harness, padding, clips, labor)
-    grade_c: 6                # Disassembly for recycling
+    grade_a: 127               # Wash + inspect only
+    grade_b: 506               # Parts replacement (harness, padding, clips, labor)
+    grade_c: 69                # Disassembly for recycling
   logistics:
-    delivery: 8               # Delivery to customer
-    return: 7                 # Return pickup
-  recertification: 15         # Safety re-certification (included in Grade B)
+    delivery: 92               # Delivery to customer
+    return: 81                 # Return pickup
+  recertification: 173         # Safety re-certification (included in Grade B)
 
 # Bill of Materials breakdown
 materials:
@@ -48,56 +48,56 @@ materials:
     plastic_shell:
       name: "Plastic Shell (ABS)"
       weight_kg: 1.8
-      virgin_cost_per_kg: 3.50
-      recycled_cost_per_kg: 2.80
+      virgin_cost_per_kg: 40.25
+      recycled_cost_per_kg: 32.20
       recycled_content_pct: 0.0
       recyclable: true
-      recovery_value_per_kg: 0.50
+      recovery_value_per_kg: 5.75
     steel_isofix:
       name: "Steel ISOFIX Frame"
       weight_kg: 1.5
-      virgin_cost_per_kg: 2.00
-      recycled_cost_per_kg: 1.60
+      virgin_cost_per_kg: 23.00
+      recycled_cost_per_kg: 18.40
       recycled_content_pct: 0.20
       recyclable: true
-      recovery_value_per_kg: 0.80
+      recovery_value_per_kg: 9.20
     foam_padding:
       name: "EPS Foam Padding"
       weight_kg: 0.8
-      cost_per_kg: 8.00
+      cost_per_kg: 92.00
       recyclable: false
     fabric_cover:
       name: "Fabric Cover (Mesh)"
       weight_kg: 0.8
-      cost_per_kg: 12.00
+      cost_per_kg: 138.00
       recyclable: false
     harness:
       name: "Harness Assembly"
       weight_kg: 0.4
-      cost_per_kg: 15.00
-      replacement_cost: 15.00
+      cost_per_kg: 172.50
+      replacement_cost: 172.50
       recyclable: false
   total_weight_kg: 5.3
-  total_material_cost: 31.50
+  total_material_cost: 362
 
 # Labor cost breakdown
 labor:
   manufacturing:
     hours_per_unit: 1.5
-    hourly_rate: 25.00
-    total: 37.50
+    hourly_rate: 287.50
+    total: 431.25
   refurbishment:
     grade_a_hours: 0.3
     grade_b_hours: 1.2
-    hourly_rate: 22.00
+    hourly_rate: 253.00
   qc:
     hours_per_unit: 0.25
-    hourly_rate: 28.00
-    total: 7.00
+    hourly_rate: 322.00
+    total: 80.50
 
 # Overhead allocation
 overhead:
-  manufacturing_per_unit: 10.50
+  manufacturing_per_unit: 120.75
 
 cti_parameters:
   target_eolrr: 0.85
@@ -122,7 +122,7 @@ environmental:
   water_refurbishment_l: 25
 
 pricing:
-  lease_monthly: 25
+  lease_monthly: 288
   lease_term_months: 24
   deposit: 0
 

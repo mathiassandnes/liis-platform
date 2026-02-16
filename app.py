@@ -51,6 +51,57 @@ liis_template.layout.separators = ", "  # decimal=comma-free, thousands=space
 pio.templates["liis"] = liis_template
 pio.templates.default = "liis"
 
+# ── Helper Functions ──
+
+def hero_card(label, value, unit="", subtitle=""):
+    """Large centered hero metric card."""
+    unit_html = f' <span style="font-size: 1.2rem; font-weight: 400; color: {COLORS["text_subtle"]};">{unit}</span>' if unit else ""
+    subtitle_html = f'<p style="color: {COLORS["text_subtle"]}; margin: 0.5rem 0 0 0; font-size: 0.95rem;">{subtitle}</p>' if subtitle else ""
+    return f"""
+    <div style="text-align: center; padding: 2rem 1.5rem; background: {COLORS['surface']};
+        border-radius: 10px; border: 1px solid {COLORS['border']};">
+        <p style="color: {COLORS['text_muted']}; margin: 0 0 0.5rem 0;
+           font-size: 1.3rem; font-weight: 700;">{label}</p>
+        <p style="color: {COLORS['primary']}; margin: 0;
+           font-size: 3rem; font-weight: 700;">{value}{unit_html}</p>
+        {subtitle_html}
+    </div>
+    """
+
+def metric_card(label, value, unit="", color=None):
+    """Smaller supporting metric card."""
+    c = color or COLORS["primary"]
+    unit_html = f' <span style="font-size: 1.1rem; font-weight: 400; color: {COLORS["text_subtle"]};">{unit}</span>' if unit else ""
+    return f"""
+    <div style="text-align: center; padding: 1.5rem; background: {COLORS['surface']};
+        border-radius: 10px; border: 1px solid {COLORS['border']};">
+        <p style="color: {COLORS['text_muted']}; margin: 0 0 0.5rem 0;
+           font-size: 1.2rem; font-weight: 700;">{label}</p>
+        <p style="color: {c}; margin: 0;
+           font-size: 2.4rem; font-weight: 600;">{value}{unit_html}</p>
+    </div>
+    """
+
+def foundation_banner():
+    """Read-only bar showing Strategy foundation values."""
+    portfolio = st.session_state.strategy_portfolio
+    lease = st.session_state.strategy_monthly_lease
+    mfg = st.session_state.strategy_mfg_cost
+    cycles = st.session_state.strategy_reuse_cycles
+    st.markdown(f"""
+    <div style="display: flex; justify-content: space-between; padding: 0.75rem 1.5rem;
+        background: {COLORS['surface_alt']}; border-radius: 8px; border: 1px solid {COLORS['border']};
+        margin-bottom: 1.5rem;">
+        <span style="color: {COLORS['text_muted']}; font-size: 0.9rem;">
+            <b>Strategy:</b> Portfolio {sfmt(portfolio)} units &nbsp;|&nbsp;
+            Lease {sfmt(lease)} NOK/mo &nbsp;|&nbsp;
+            Mfg cost {sfmt(mfg)} NOK &nbsp;|&nbsp;
+            {cycles} reuse cycles
+        </span>
+    </div>
+    """, unsafe_allow_html=True)
+
+
 # Page config
 st.set_page_config(
     page_title="LiiS Simulator",
@@ -99,7 +150,7 @@ st.sidebar.markdown(f'<img src="data:image/png;base64,{logo_b64}" style="height:
 st.sidebar.header("View")
 selected_view = st.sidebar.selectbox(
     "Select stakeholder view",
-    options=["Strategy", "Design", "Logistics", "Sourcing", "Market"],
+    options=["Strategy", "Design", "Operations", "Logistics", "Sourcing", "Market", "Sustainability"],
     index=0,
     help="Each view shows relevant controls and insights"
 )
@@ -127,7 +178,7 @@ retail_price = product_info.get("retail_price", 0)
 lease_term = config["pricing"]["lease_term_months"]
 max_cycles = config["design"]["max_cycles"]
 
-# Default values
+# Default values (all NOK)
 default_lease_price = config["pricing"]["lease_monthly"]
 default_return_rate = config["return_assumptions"]["return_rate"]
 default_refurb_pct = config["return_assumptions"]["grade_distribution"]["b"] + config["return_assumptions"]["grade_distribution"].get("c", 0.05)
@@ -151,13 +202,13 @@ if "logistics" not in st.session_state:
 if "max_cycles_override" not in st.session_state:
     st.session_state.max_cycles_override = max_cycles
 
-# Strategy view session state (simplified C-Level view)
+# Strategy view session state
 if "strategy_portfolio" not in st.session_state:
     st.session_state.strategy_portfolio = 100
 if "strategy_monthly_lease" not in st.session_state:
-    st.session_state.strategy_monthly_lease = 100
+    st.session_state.strategy_monthly_lease = default_lease_price
 if "strategy_mfg_cost" not in st.session_state:
-    st.session_state.strategy_mfg_cost = 1500
+    st.session_state.strategy_mfg_cost = default_mfg_cost
 if "strategy_reuse_cycles" not in st.session_state:
     st.session_state.strategy_reuse_cycles = 3
 if "strategy_customer_base" not in st.session_state:
@@ -173,7 +224,7 @@ if selected_view == "Strategy":
         key="strategy_portfolio", help="Number of units in your fleet"
     )
     st.sidebar.slider(
-        "Monthly Lease Price", 0, 500, step=25,
+        "Monthly Lease Price", 0, 1000, step=25,
         format="%d NOK", key="strategy_monthly_lease", help="What customers pay per month"
     )
     st.sidebar.slider(
@@ -185,9 +236,9 @@ if selected_view == "Strategy":
         key="strategy_reuse_cycles", help="How many families use each product"
     )
 
-    # Keep EUR values in sync for other views
-    st.session_state.lease_price = st.session_state.strategy_monthly_lease // 10
-    st.session_state.mfg_cost = st.session_state.strategy_mfg_cost // 10
+    # Keep shared state in sync (pure NOK now)
+    st.session_state.lease_price = st.session_state.strategy_monthly_lease
+    st.session_state.mfg_cost = st.session_state.strategy_mfg_cost
 
 elif selected_view == "Design":
     st.sidebar.header("Design Controls")
@@ -214,39 +265,128 @@ elif selected_view == "Design":
         help="% of components available in supply chain"
     )
 
-    # Sync back to shared state so other views stay consistent
+    # Sync back to shared state
     _damage = st.session_state.design_damage_rate / 100
     _repair_factor = st.session_state.design_repairability / 10
     _spare_factor = st.session_state.design_spare_parts / 100
     st.session_state.refurb_needed_pct = _damage * _repair_factor * _spare_factor + (_damage - _damage * _repair_factor * _spare_factor)
 
+elif selected_view == "Operations":
+    st.sidebar.header("Operations Controls")
+    if "ops_batch_size" not in st.session_state:
+        st.session_state.ops_batch_size = 500
+    if "ops_qa_level" not in st.session_state:
+        st.session_state.ops_qa_level = 3
+    if "ops_repair_new_pct" not in st.session_state:
+        st.session_state.ops_repair_new_pct = 50
+
+    st.sidebar.slider(
+        "Batch Size", 100, 10000, step=100,
+        key="ops_batch_size", help="Units processed per batch"
+    )
+    st.sidebar.slider(
+        "QA Inspection Level", 1, 6,
+        key="ops_qa_level", help="1 = basic visual, 6 = full functional test"
+    )
+    st.sidebar.slider(
+        "Repair Components % New", 0, 100, step=5,
+        key="ops_repair_new_pct", format="%d%%",
+        help="% of replacement parts that are new (vs refurbished)"
+    )
+
 elif selected_view == "Logistics":
-    st.sidebar.header("🚚 Logistics Controls")
-    return_rate_pct = st.sidebar.slider(
-        "Return Rate", 50, 100, int(st.session_state.return_rate * 100), format="%d%%"
+    st.sidebar.header("Logistics Controls")
+    if "logistics_collection_freq" not in st.session_state:
+        st.session_state.logistics_collection_freq = "Bi-weekly"
+    if "logistics_cost_per_cycle" not in st.session_state:
+        st.session_state.logistics_cost_per_cycle = default_logistics
+
+    st.session_state.logistics_collection_freq = st.sidebar.selectbox(
+        "Collection Frequency",
+        options=["Weekly", "Bi-weekly", "Monthly"],
+        index=["Weekly", "Bi-weekly", "Monthly"].index(st.session_state.logistics_collection_freq),
+        help="How often products are collected from customers"
     )
-    st.session_state.return_rate = return_rate_pct / 100
-    refurb_pct = st.sidebar.slider(
-        "Products Needing Repair", 5, 50, int(st.session_state.refurb_needed_pct * 100), format="%d%%"
-    )
-    st.session_state.refurb_needed_pct = refurb_pct / 100
-    st.session_state.logistics = st.sidebar.slider(
-        "Logistics (per cycle)", 5, 40, st.session_state.logistics, format="€%d"
-    )
-    st.session_state.avg_refurb_cost = st.sidebar.slider(
-        "Avg. Refurbishment Cost", 10, 80, st.session_state.avg_refurb_cost, format="€%d"
+    st.session_state.logistics_cost_per_cycle = st.sidebar.slider(
+        "Logistics Cost per Cycle", 100, 1000, st.session_state.logistics_cost_per_cycle,
+        step=25, format="%d NOK",
+        help="Total logistics cost (delivery + return + processing)"
     )
 
 elif selected_view == "Sourcing":
-    st.sidebar.header("📦 Sourcing Controls")
-    st.session_state.mfg_cost = st.sidebar.slider(
-        "Manufacturing Cost", 50, 250, st.session_state.mfg_cost, step=10, format="€%d"
+    st.sidebar.header("Sourcing Controls")
+    if "sourcing_recycled_target" not in st.session_state:
+        st.session_state.sourcing_recycled_target = 20
+    if "sourcing_closed_loop" not in st.session_state:
+        st.session_state.sourcing_closed_loop = 10
+    if "sourcing_production_eff" not in st.session_state:
+        st.session_state.sourcing_production_eff = 85
+
+    st.sidebar.slider(
+        "Recycled Content Target", 0, 100, step=5,
+        key="sourcing_recycled_target", format="%d%%",
+        help="Target % of recycled material in new products"
+    )
+    st.sidebar.slider(
+        "Closed-Loop Recovery", 0, 100, step=5,
+        key="sourcing_closed_loop", format="%d%%",
+        help="% of materials recovered from own product returns"
+    )
+    st.sidebar.slider(
+        "Production Efficiency", 0, 100, step=5,
+        key="sourcing_production_eff", format="%d%%",
+        help="% of raw material that ends up in finished product"
     )
 
 elif selected_view == "Market":
-    st.sidebar.header("📈 Market Controls")
-    st.session_state.lease_price = st.sidebar.slider(
-        "Monthly Lease Price", 10, 60, st.session_state.lease_price, format="€%d"
+    st.sidebar.header("Market Controls")
+    if "market_quality_level" not in st.session_state:
+        st.session_state.market_quality_level = 4
+    if "market_pricing_discount" not in st.session_state:
+        st.session_state.market_pricing_discount = 0
+    if "market_subscription_tier" not in st.session_state:
+        st.session_state.market_subscription_tier = "Standard"
+
+    st.sidebar.slider(
+        "Service Quality Level", 1, 6,
+        key="market_quality_level",
+        help="1 = basic, 6 = premium white-glove service"
+    )
+    st.sidebar.slider(
+        "Pricing Discount", 0, 100, step=5,
+        key="market_pricing_discount", format="%d%%",
+        help="Discount from standard lease price"
+    )
+    st.session_state.market_subscription_tier = st.sidebar.selectbox(
+        "Subscription Tier",
+        options=["Basic", "Standard", "Premium"],
+        index=["Basic", "Standard", "Premium"].index(st.session_state.market_subscription_tier),
+        help="Tier affects service level and pricing"
+    )
+
+elif selected_view == "Sustainability":
+    st.sidebar.header("Sustainability Controls")
+    if "sust_reuse_cycles" not in st.session_state:
+        st.session_state.sust_reuse_cycles = 3
+    if "sust_recycled_content" not in st.session_state:
+        st.session_state.sust_recycled_content = 20
+    if "sust_production_eff" not in st.session_state:
+        st.session_state.sust_production_eff = 85
+
+    st.sidebar.slider(
+        "Reuse Cycles (Slowing)", 1, 6,
+        key="sust_reuse_cycles",
+        help="Number of reuse cycles — slowing the loop"
+    )
+    st.sidebar.slider(
+        "Recycled Content (Closing)", 0, 100, step=5,
+        key="sust_recycled_content", format="%d%%",
+        help="% recycled material — closing the loop"
+    )
+    st.sidebar.slider(
+        "Production Efficiency (Narrowing)", 0, 100, step=5,
+        key="sust_production_eff", format="%d%%",
+        help="Material efficiency — narrowing the loop"
     )
 
 # ============================================================
@@ -359,19 +499,9 @@ if selected_view == "Strategy":
 
     t1_left, t1_right = st.columns(2)
     with t1_left:
-        st.markdown(f"""
-        <div style="text-align: center; padding: 1.5rem; background: {COLORS['surface']}; border-radius: 10px; border: 1px solid {COLORS['border']};">
-            <p style="color: {COLORS['text_muted']}; margin: 0 0 0.5rem 0; font-size: 1.3rem; font-weight: 700;">Break Even Period</p>
-            <p style="color: {COLORS['primary']}; margin: 0; font-size: 3rem; font-weight: 700;">{be_display} <span style="font-size: 1.2rem; font-weight: 400; color: {COLORS['text_subtle']};">months</span></p>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown(hero_card("Break Even Period", be_display, "months"), unsafe_allow_html=True)
     with t1_right:
-        st.markdown(f"""
-        <div style="text-align: center; padding: 1.5rem; background: {COLORS['surface']}; border-radius: 10px; border: 1px solid {COLORS['border']};">
-            <p style="color: {COLORS['text_muted']}; margin: 0 0 0.5rem 0; font-size: 1.3rem; font-weight: 700;">Operating Margin</p>
-            <p style="color: {COLORS['primary']}; margin: 0; font-size: 3rem; font-weight: 700;">{operating_margin_strat:.0f}%</p>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown(hero_card("Operating Margin", f"{operating_margin_strat:.0f}%"), unsafe_allow_html=True)
 
     st.markdown('<div style="margin-top: 1.5rem;"></div>', unsafe_allow_html=True)
 
@@ -384,38 +514,18 @@ if selected_view == "Strategy":
     # Row: Revenue
     r1_left, r1_right = st.columns(2)
     with r1_left:
-        st.markdown(f"""
-        <div style="text-align: center; padding: 1.5rem; background: {COLORS['surface']}; border-radius: 10px; border: 1px solid {COLORS['border']};">
-            <p style="color: {COLORS['text_muted']}; margin: 0 0 0.5rem 0; font-size: 1.2rem; font-weight: 700;">Revenue / Product</p>
-            <p style="color: {COLORS['primary']}; margin: 0; font-size: 2.4rem; font-weight: 600;">{sfmt(revenue_per_product)} <span style="font-size: 1.1rem; font-weight: 400; color: {COLORS['text_subtle']};">NOK</span></p>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown(metric_card("Revenue / Product", sfmt(revenue_per_product), "NOK"), unsafe_allow_html=True)
     with r1_right:
-        st.markdown(f"""
-        <div style="text-align: center; padding: 1.5rem; background: {COLORS['surface']}; border-radius: 10px; border: 1px solid {COLORS['border']};">
-            <p style="color: {COLORS['text_muted']}; margin: 0 0 0.5rem 0; font-size: 1.2rem; font-weight: 700;">Portfolio Revenue</p>
-            <p style="color: {COLORS['primary']}; margin: 0; font-size: 2.4rem; font-weight: 600;">{sfmt(revenue_portfolio)} <span style="font-size: 1.1rem; font-weight: 400; color: {COLORS['text_subtle']};">NOK</span></p>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown(metric_card("Portfolio Revenue", sfmt(revenue_portfolio), "NOK"), unsafe_allow_html=True)
 
     st.markdown('<div style="margin-top: 0.75rem;"></div>', unsafe_allow_html=True)
 
     # Row: Blended Cost
     r2_left, r2_right = st.columns(2)
     with r2_left:
-        st.markdown(f"""
-        <div style="text-align: center; padding: 1.5rem; background: {COLORS['surface']}; border-radius: 10px; border: 1px solid {COLORS['border']};">
-            <p style="color: {COLORS['text_muted']}; margin: 0 0 0.5rem 0; font-size: 1.2rem; font-weight: 700;">Blended Cost / Product</p>
-            <p style="color: {COLORS['secondary']}; margin: 0; font-size: 2.4rem; font-weight: 600;">{sfmt(blended_cost_per_product)} <span style="font-size: 1.1rem; font-weight: 400; color: {COLORS['text_subtle']};">NOK</span></p>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown(metric_card("Blended Cost / Product", sfmt(blended_cost_per_product), "NOK", COLORS["secondary"]), unsafe_allow_html=True)
     with r2_right:
-        st.markdown(f"""
-        <div style="text-align: center; padding: 1.5rem; background: {COLORS['surface']}; border-radius: 10px; border: 1px solid {COLORS['border']};">
-            <p style="color: {COLORS['text_muted']}; margin: 0 0 0.5rem 0; font-size: 1.2rem; font-weight: 700;">Portfolio Blended Cost</p>
-            <p style="color: {COLORS['secondary']}; margin: 0; font-size: 2.4rem; font-weight: 600;">{sfmt(blended_cost_portfolio)} <span style="font-size: 1.1rem; font-weight: 400; color: {COLORS['text_subtle']};">NOK</span></p>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown(metric_card("Portfolio Blended Cost", sfmt(blended_cost_portfolio), "NOK", COLORS["secondary"]), unsafe_allow_html=True)
 
     st.markdown(f'<p style="text-align: center; color: {COLORS["text_muted"]}; font-size: 0.95rem; margin-top: 1rem;">Assuming {lease_term_months}-month cycle length.</p>', unsafe_allow_html=True)
 
@@ -492,12 +602,11 @@ if selected_view == "Strategy":
         textposition="outside",
     ))
 
-    # Profit gap annotation — bracket between the two bars
+    # Profit gap annotation
     gap_mid = (rev_per + cost_per) / 2
     gap_color = COLORS["positive"] if profit_gap >= 0 else COLORS["negative"]
     gap_label = f"+{sfmt(profit_gap)} NOK" if profit_gap >= 0 else f"{sfmt(profit_gap)} NOK"
 
-    # Horizontal bracket line at gap midpoint
     fig_rc.add_shape(
         type="line", x0=0, x1=1, y0=rev_per, y1=rev_per,
         line=dict(color=gap_color, width=1, dash="dot"),
@@ -526,83 +635,6 @@ if selected_view == "Strategy":
     mfg_share = s_mfg_cost / reuse_cycles if reuse_cycles > 0 else s_mfg_cost
     st.caption(f"Blended cost breakdown: Mfg share {sfmt(mfg_share)} + logistics {sfmt(logistics_per_cycle)} + repair {sfmt(repair_per_cycle)} = **{sfmt(blended_cost_per_product)} NOK** per product per cycle")
 
-    # ============================================================
-    # AT SCALE (hidden — set show_at_scale=True to re-enable)
-    # ============================================================
-    show_at_scale = False
-    if show_at_scale:
-        st.markdown(f'<p style="color: {COLORS["text_subtle"]}; font-size: 1rem; text-transform: uppercase; letter-spacing: 1px;">Scale Projection</p>', unsafe_allow_html=True)
-        st.subheader("At Scale: Customer Base Projection")
-
-        scale_col1, scale_col2 = st.columns([1, 2])
-
-        with scale_col1:
-            st.slider("Customer Base", 500, 10000, step=100,
-                      help="Target number of active customers", key="strategy_customer_base")
-            customer_base = st.session_state.strategy_customer_base
-
-            utilization_rate = 0.80
-            fleet_needed = int(customer_base / utilization_rate)
-            annual_revenue_scale = customer_base * monthly_lease * lease_term_months
-            total_cost_scale = fleet_needed * blended_cost_per_product
-            annual_profit_scale = annual_revenue_scale - total_cost_scale
-            five_year_profit = annual_profit_scale * 5
-
-            st.metric("Fleet Size Needed", f"{sfmt(fleet_needed)} units")
-            st.metric("Annual Revenue", f"{sfmt(annual_revenue_scale)} NOK")
-            st.metric("Total Blended Cost", f"{sfmt(total_cost_scale)} NOK")
-            st.metric("Annual Profit", f"{sfmt(annual_profit_scale)} NOK")
-            st.metric("5-Year Cumulative Profit", f"{sfmt(five_year_profit)} NOK")
-
-        with scale_col2:
-            st.markdown("**5-Year Cumulative Profit Trajectory**")
-
-            months_range = list(range(0, 61))
-            cumulative_profit = []
-            cumulative = -fleet_needed * s_mfg_cost
-            current_util = utilization_rate
-
-            for month in months_range:
-                if month == 0:
-                    cumulative_profit.append(cumulative)
-                    continue
-                if month > 0 and month % lease_term_months == 0:
-                    current_util = max(0.5, current_util - 0.10)
-                    cumulative -= fleet_needed * logistics_per_cycle
-                active_customers = int(fleet_needed * current_util)
-                monthly_rev = active_customers * monthly_lease
-                monthly_cost = active_customers * (repair_per_cycle / lease_term_months)
-                cumulative += monthly_rev - monthly_cost
-                cumulative_profit.append(cumulative)
-
-            fig_trajectory = go.Figure()
-            fig_trajectory.add_trace(go.Scatter(
-                x=months_range, y=cumulative_profit, mode="lines", name="Cumulative Profit",
-                line=dict(color=COLORS["positive"], width=3), fill="tozeroy", fillcolor="rgba(18, 75, 95, 0.15)",
-            ))
-            fig_trajectory.add_hline(y=0, line_color=COLORS["border"], line_width=1)
-
-            for cycle_month in range(lease_term_months, 61, lease_term_months):
-                fig_trajectory.add_vline(x=cycle_month, line_dash="dot", line_color=COLORS["border"])
-
-            for i, cp in enumerate(cumulative_profit):
-                if cp >= 0 and i > 0:
-                    fig_trajectory.add_trace(go.Scatter(
-                        x=[i], y=[cp], mode="markers+text", name="Breakeven",
-                        marker=dict(size=12, color=COLORS["warning"], symbol="diamond"),
-                        text=["Breakeven"], textposition="top center",
-                    ))
-                    break
-
-            fig_trajectory.update_layout(
-                xaxis_title="Months", yaxis_title="Cumulative Profit (NOK)",
-                showlegend=False, yaxis=dict(separatethousands=True),
-            )
-            st.plotly_chart(fig_trajectory, use_container_width=True)
-
-            final_profit = cumulative_profit[-1]
-            st.caption(f"5-year projection with {sfmt(fleet_needed)} unit fleet. Final cumulative profit: **{sfmt(final_profit)} NOK**")
-
 
 # ============================================================
 # VIEW: DESIGN
@@ -629,18 +661,8 @@ elif selected_view == "Design":
     # Strategy foundation values
     s_cycles = st.session_state.strategy_reuse_cycles
 
-    # ── 4b. Hero metric: Reuse Rate ──
-    st.markdown(f"""
-    <div style="text-align: center; padding: 2rem 1.5rem; background: {COLORS['surface']};
-        border-radius: 10px; border: 1px solid {COLORS['border']};">
-        <p style="color: {COLORS['text_muted']}; margin: 0 0 0.5rem 0;
-           font-size: 1.3rem; font-weight: 700;">Reuse Rate</p>
-        <p style="color: {COLORS['primary']}; margin: 0;
-           font-size: 3rem; font-weight: 700;">{d_recovery_rate:.1%}</p>
-        <p style="color: {COLORS['text_subtle']}; margin: 0.5rem 0 0 0;
-           font-size: 0.95rem;">% of returned products that can be reused</p>
-    </div>
-    """, unsafe_allow_html=True)
+    # ── Hero metric: Reuse Rate ──
+    st.markdown(hero_card("Reuse Rate", f"{d_recovery_rate:.1%}", subtitle="% of returned products that can be reused"), unsafe_allow_html=True)
 
     st.markdown(f'<p style="text-align: center; color: {COLORS["text_subtle"]}; font-size: 0.85rem; margin-top: 0.5rem;">'
                 f'Affected by: Expected Damage Rate, Repairability Score, Spare Parts Availability</p>',
@@ -648,43 +670,20 @@ elif selected_view == "Design":
 
     st.markdown('<div style="margin-top: 1.5rem;"></div>', unsafe_allow_html=True)
 
-    # ── 4c. Supporting metrics (row) ──
-    repair_cost_nok = d_repair_cost * 10  # EUR to NOK approx
+    # ── Supporting metrics (row) ──
     sup_left, sup_right = st.columns(2)
 
     with sup_left:
-        st.markdown(f"""
-        <div style="text-align: center; padding: 1.5rem; background: {COLORS['surface']};
-            border-radius: 10px; border: 1px solid {COLORS['border']};">
-            <p style="color: {COLORS['text_muted']}; margin: 0 0 0.5rem 0;
-               font-size: 1.2rem; font-weight: 700;">Grade A Rate</p>
-            <p style="color: {COLORS['positive']}; margin: 0;
-               font-size: 2.4rem; font-weight: 700;">{d_grade_a_pct:.1%}</p>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown(metric_card("Grade A Rate", f"{d_grade_a_pct:.1%}", color=COLORS["positive"]), unsafe_allow_html=True)
 
     with sup_right:
-        st.markdown(f"""
-        <div style="text-align: center; padding: 1.5rem; background: {COLORS['surface']};
-            border-radius: 10px; border: 1px solid {COLORS['border']};">
-            <p style="color: {COLORS['text_muted']}; margin: 0 0 0.5rem 0;
-               font-size: 1.2rem; font-weight: 700;">Repair Cost per Unit</p>
-            <p style="color: {COLORS['secondary']}; margin: 0;
-               font-size: 2.4rem; font-weight: 700;">{sfmt(int(repair_cost_nok))} <span style="font-size: 1.1rem; font-weight: 400; color: {COLORS['text_subtle']};">NOK</span></p>
-        </div>
-        """, unsafe_allow_html=True)
+        st.markdown(metric_card("Repair Cost per Unit", f"{sfmt(int(d_repair_cost))}", "NOK", COLORS["secondary"]), unsafe_allow_html=True)
 
     st.markdown("---")
 
-    # ── 4d. Chart 1: Design Choices → Return Grades ──
+    # ── Chart 1: Design Choices -> Return Grades ──
     st.subheader("Design Choices → Return Grades")
     st.markdown("Better design for durability and repairability reduces the damage rate and increases Grade A returns.")
-
-    grades_df = pd.DataFrame({
-        "Grade": ["A (Clean only)", "B (Repair needed)", "C (Scrap)"],
-        "Percentage": [d_grade_a_pct * 100, d_grade_b_pct * 100, d_grade_c_pct * 100],
-        "Refurb Cost": [int(d_repair_cost * 0.25), int(d_repair_cost), config["costs"]["refurbishment"]["grade_c"]],
-    })
 
     grade_labels = ["C (Scrap)", "B (Repair needed)", "A (Clean only)"]
     grade_values = [d_grade_c_pct * 100, d_grade_b_pct * 100, d_grade_a_pct * 100]
@@ -713,16 +712,14 @@ elif selected_view == "Design":
 
     st.markdown("---")
 
-    # ── 4e. Chart 2: Part Failure Distribution ──
+    # ── Chart 2: Part Failure Distribution ──
     st.subheader("Part Failure Distribution")
     st.markdown("Which components fail most frequently, driving repair costs.")
 
-    # Use BOM component names if available, otherwise defaults
     has_bom = "materials" in config and "bom" in config.get("materials", {})
     if has_bom:
         bom_keys = list(config["materials"]["bom"].keys())
         bom_names = [config["materials"]["bom"][k].get("name", k) for k in bom_keys]
-        # Assign failure rates based on component type heuristics
         failure_map = {
             "wheels": 40, "tire": 40, "wheel": 40,
             "fabric": 20, "canopy": 20, "cover": 20, "mesh": 20,
@@ -735,13 +732,12 @@ elif selected_view == "Design":
         raw_failures = []
         for k in bom_keys:
             name_lower = k.lower()
-            rate = 5  # default
+            rate = 5
             for keyword, r in failure_map.items():
                 if keyword in name_lower:
                     rate = r
                     break
             raw_failures.append(rate)
-        # Normalize to 100%
         total_raw = sum(raw_failures)
         failure_pcts = [r / total_raw * 100 for r in raw_failures]
         failure_df = pd.DataFrame({"Component": bom_names, "Failure %": failure_pcts})
@@ -772,7 +768,7 @@ elif selected_view == "Design":
 
     st.markdown("---")
 
-    # ── 4f. Chart 3: Product Condition Degradation ──
+    # ── Chart 3: Product Condition Degradation ──
     st.subheader("Product Condition Degradation")
     st.markdown("Estimated functional condition after each reuse cycle.")
 
@@ -780,7 +776,6 @@ elif selected_view == "Design":
     for i, col in enumerate(gauge_cols):
         cycle_num = i + 1
         functional_pct = (1 - d_damage_rate) ** cycle_num * 100
-        # Color gradient: green → amber → red
         if functional_pct >= 80:
             gauge_color = COLORS["positive"]
         elif functional_pct >= 60:
@@ -816,377 +811,725 @@ elif selected_view == "Design":
 
     st.caption(f"Acceptable for recovery rate of {d_recovery_rate:.0%}")
 
+
 # ============================================================
-# VIEW: LOGISTICS
+# VIEW: OPERATIONS (NEW)
+# ============================================================
+elif selected_view == "Operations":
+    st.header("Operations")
+    st.markdown(f'<p style="color: {COLORS["text_muted"]}; margin: 0; font-size: 1.15rem;">For operations managers and warehouse teams</p>', unsafe_allow_html=True)
+    st.markdown(f'<p style="color: {COLORS["text_muted"]}; margin: 0 0 1.5rem 0; font-size: 1.15rem;">Turnaround time, throughput capacity, and material waste analysis</p>', unsafe_allow_html=True)
+
+    foundation_banner()
+
+    # ── Operations calculations ──
+    batch_size = st.session_state.ops_batch_size
+    qa_level = st.session_state.ops_qa_level
+    repair_new_pct = st.session_state.ops_repair_new_pct / 100
+
+    queue_days = max(1, batch_size / 50)
+    qa_days = 0.5 + (qa_level - 1) * 0.5
+    repair_days = 2.0 * (1 + (1 - repair_new_pct) * 0.5)
+    turnaround_days = queue_days + qa_days + repair_days
+
+    # Repair cost scales with new parts %
+    base_repair_cost = config["costs"]["refurbishment"]["grade_b"]
+    ops_repair_cost = base_repair_cost * (0.6 + repair_new_pct * 0.8)
+
+    # Portfolio values from strategy
+    portfolio_size = st.session_state.strategy_portfolio
+    reuse_cycles = st.session_state.strategy_reuse_cycles
+
+    # Throughput
+    working_days_per_month = 22
+    throughput_per_month = int(working_days_per_month / turnaround_days * batch_size) if turnaround_days > 0 else 0
+    fleet_coverage = min(100, throughput_per_month / max(1, portfolio_size) * 100)
+
+    # ── Hero: Turnaround Time ──
+    st.markdown(hero_card(
+        "Turnaround Time",
+        f"{turnaround_days:.1f}",
+        "days",
+        f"Queue ({queue_days:.1f}d) + QA ({qa_days:.1f}d) + Repair ({repair_days:.1f}d)"
+    ), unsafe_allow_html=True)
+
+    st.markdown('<div style="margin-top: 1.5rem;"></div>', unsafe_allow_html=True)
+
+    # ── Supporting metrics ──
+    s1, s2, s3, s4 = st.columns(4)
+    with s1:
+        st.markdown(metric_card("New Components", f"{repair_new_pct:.0%}"), unsafe_allow_html=True)
+    with s2:
+        st.markdown(metric_card("Avg Repair Cost", sfmt(int(ops_repair_cost)), "NOK", COLORS["secondary"]), unsafe_allow_html=True)
+    with s3:
+        st.markdown(metric_card("Queue + QA Time", f"{queue_days + qa_days:.1f}", "days", COLORS["info"]), unsafe_allow_html=True)
+    with s4:
+        st.markdown(metric_card("Repair Time", f"{repair_days:.1f}", "days", COLORS["warning"]), unsafe_allow_html=True)
+
+    st.markdown("---")
+
+    # ── Unit / Portfolio Economics ──
+    st.subheader("Throughput Capacity")
+    tp1, tp2 = st.columns(2)
+    with tp1:
+        st.markdown(metric_card("Throughput / Month", sfmt(throughput_per_month), "units"), unsafe_allow_html=True)
+    with tp2:
+        st.markdown(metric_card("Fleet Coverage", f"{fleet_coverage:.0f}%", color=COLORS["positive"] if fleet_coverage >= 80 else COLORS["warning"]), unsafe_allow_html=True)
+
+    st.markdown("---")
+
+    # ── Chart 1: Turnaround Timeline Breakdown ──
+    st.subheader("Turnaround Timeline Breakdown")
+
+    fig_timeline = go.Figure()
+    phases = ["Queue", "QA Inspection", "Repair"]
+    durations = [queue_days, qa_days, repair_days]
+    phase_colors = [COLORS["info"], COLORS["primary"], COLORS["warning"]]
+
+    for i, (phase, dur, color) in enumerate(zip(phases, durations, phase_colors)):
+        fig_timeline.add_trace(go.Bar(
+            y=["Turnaround"],
+            x=[dur],
+            name=phase,
+            orientation="h",
+            marker_color=color,
+            text=[f"{phase}: {dur:.1f}d"],
+            textposition="inside",
+            insidetextanchor="middle",
+        ))
+
+    fig_timeline.update_layout(
+        barmode="stack",
+        xaxis_title="Days",
+        showlegend=True,
+        height=200,
+        yaxis=dict(showticklabels=False),
+    )
+    st.plotly_chart(fig_timeline, use_container_width=True)
+
+    st.markdown("---")
+
+    # ── Chart 2: Material Waste Composition ──
+    st.subheader("Material Waste Composition")
+    st.markdown("Estimated waste by material type from BOM (% of total product weight).")
+
+    has_bom = "materials" in config and "bom" in config.get("materials", {})
+    if has_bom:
+        bom = config["materials"]["bom"]
+        waste_data = []
+        waste_map = {
+            "foam": 15, "padding": 15,
+            "fabric": 12, "canopy": 12, "cover": 12,
+            "plastic": 8, "shell": 8,
+            "rubber": 10, "tire": 10, "wheel": 10,
+            "steel": 3, "aluminum": 2, "frame": 2,
+            "harness": 7, "hardware": 5, "fastener": 5,
+        }
+        for k, comp in bom.items():
+            name = comp.get("name", k)
+            weight = comp.get("weight_kg", 0)
+            recyclable = comp.get("recyclable", False)
+            waste_pct = 2 if recyclable else 10
+            for keyword, wp in waste_map.items():
+                if keyword in k.lower():
+                    waste_pct = wp
+                    break
+            waste_data.append({"Material": name, "Waste %": waste_pct, "Weight": weight})
+
+        waste_df = pd.DataFrame(waste_data).sort_values("Waste %", ascending=True)
+
+        fig_waste = go.Figure(go.Bar(
+            x=waste_df["Waste %"],
+            y=waste_df["Material"],
+            orientation="h",
+            marker_color=[COLORS["negative"] if w > 10 else COLORS["warning"] if w > 5 else COLORS["positive"] for w in waste_df["Waste %"]],
+            text=[f"{v}%" for v in waste_df["Waste %"]],
+            textposition="outside",
+        ))
+        fig_waste.update_layout(
+            xaxis_title="Waste Rate (%)",
+            showlegend=False,
+        )
+        st.plotly_chart(fig_waste, use_container_width=True)
+    else:
+        st.info("Add BOM data to product config for detailed waste analysis.")
+
+    st.caption("Waste rates are simulated estimates based on material type and recyclability.")
+
+
+# ============================================================
+# VIEW: LOGISTICS (REDESIGN)
 # ============================================================
 elif selected_view == "Logistics":
     st.header("Logistics")
     st.markdown(f'<p style="color: {COLORS["text_muted"]}; margin: 0; font-size: 1.15rem;">For logistics managers and warehouse operations</p>', unsafe_allow_html=True)
-    st.markdown(f'<p style="color: {COLORS["text_muted"]}; margin: 0 0 1.5rem 0; font-size: 1.15rem;">Return flow, grade distribution, cost per cycle, and fleet tracking</p>', unsafe_allow_html=True)
+    st.markdown(f'<p style="color: {COLORS["text_muted"]}; margin: 0 0 1.5rem 0; font-size: 1.15rem;">Collection timing, exchange efficiency, and logistics cost breakdown</p>', unsafe_allow_html=True)
 
-    # Return assumptions summary
-    st.subheader("Return Flow Assumptions")
+    foundation_banner()
 
-    assumptions_cols = st.columns(4)
-    with assumptions_cols[0]:
-        st.metric("Return Rate", f"{return_rate:.0%}")
-    with assumptions_cols[1]:
-        st.metric("Grade A (Clean only)", f"{grade_a_pct:.0%}")
-    with assumptions_cols[2]:
-        st.metric("Grade B (Repair)", f"{grade_b_pct:.0%}")
-    with assumptions_cols[3]:
-        st.metric("Grade C (Scrap)", f"{grade_c_pct:.0%}")
+    # ── Logistics calculations ──
+    collection_freq = st.session_state.logistics_collection_freq
+    logistics_cost = st.session_state.logistics_cost_per_cycle
+
+    collection_time_map = {"Weekly": 3, "Bi-weekly": 7, "Monthly": 14}
+    collection_days = collection_time_map[collection_freq]
+
+    # Exchange time improves with frequency
+    avg_exchange_days = collection_days * 0.7 + 1.5
+    products_per_route = max(5, 30 - collection_days)
+    cost_per_product = logistics_cost / max(1, products_per_route) * 3
+    on_time_rate = max(70, 98 - collection_days * 1.5)
+
+    portfolio_size = st.session_state.strategy_portfolio
+    reuse_cycles = st.session_state.strategy_reuse_cycles
+    delivery_cost = config["costs"]["logistics"]["delivery"]
+    return_cost = config["costs"]["logistics"]["return"]
+
+    # ── Hero: Collection Time ──
+    st.markdown(hero_card(
+        "Collection Time",
+        f"{collection_days}",
+        "days",
+        f"{collection_freq} collection schedule"
+    ), unsafe_allow_html=True)
+
+    st.markdown('<div style="margin-top: 1.5rem;"></div>', unsafe_allow_html=True)
+
+    # ── Supporting metrics ──
+    s1, s2, s3, s4 = st.columns(4)
+    with s1:
+        st.markdown(metric_card("Avg Exchange Time", f"{avg_exchange_days:.1f}", "days"), unsafe_allow_html=True)
+    with s2:
+        st.markdown(metric_card("Products / Route", f"{products_per_route}"), unsafe_allow_html=True)
+    with s3:
+        st.markdown(metric_card("Collection Cost", f"{sfmt(int(cost_per_product))}", "NOK", COLORS["secondary"]), unsafe_allow_html=True)
+    with s4:
+        st.markdown(metric_card("On-time Rate", f"{on_time_rate:.0f}%", color=COLORS["positive"] if on_time_rate >= 90 else COLORS["warning"]), unsafe_allow_html=True)
 
     st.markdown("---")
 
-    # Grade Distribution & Costs
-    grade_col1, grade_col2 = st.columns(2)
+    # ── Chart 1: Exchange Time Over Cycles ──
+    st.subheader("Exchange Time Over Cycles")
+    st.markdown("How exchange time evolves across reuse cycles as processes improve.")
 
-    with grade_col1:
-        st.subheader("Grade Distribution & Costs")
+    cycles_range = list(range(1, reuse_cycles + 1))
+    exchange_times = [avg_exchange_days * (1.1 - 0.05 * i) for i in range(reuse_cycles)]
 
-        grades_df = pd.DataFrame({
-            "Grade": ["A (Reusable)", "B (Refurbish)", "C (Scrap)"],
-            "Percentage": [grade_a_pct * 100, grade_b_pct * 100, grade_c_pct * 100],
-            "Refurb Cost": [refurb_a, refurb_b, config["costs"]["refurbishment"]["grade_c"]],
+    fig_exchange = go.Figure()
+    fig_exchange.add_trace(go.Scatter(
+        x=cycles_range, y=exchange_times,
+        mode="lines+markers",
+        line=dict(color=COLORS["primary"], width=3),
+        marker=dict(size=10),
+        name="Exchange Time",
+        text=[f"{t:.1f} days" for t in exchange_times],
+        textposition="top center",
+    ))
+    fig_exchange.update_layout(
+        xaxis_title="Reuse Cycle",
+        yaxis_title="Exchange Time (days)",
+        showlegend=False,
+        xaxis=dict(dtick=1),
+    )
+    st.plotly_chart(fig_exchange, use_container_width=True)
+
+    st.markdown("---")
+
+    # ── Chart 2: Logistics Cost Breakdown per Cycle ──
+    st.subheader("Logistics Cost Breakdown per Cycle")
+
+    processing_cost = logistics_cost - delivery_cost - return_cost
+    processing_cost = max(0, processing_cost)
+
+    cycle_data = []
+    for cycle in range(1, reuse_cycles + 1):
+        cycle_data.append({
+            "Cycle": f"Cycle {cycle}",
+            "Delivery": delivery_cost,
+            "Return": return_cost,
+            "Processing": processing_cost if cycle > 1 else 0,
         })
 
-        l_grade_labels = ["C (Scrap)", "B (Refurbish)", "A (Reusable)"]
-        l_grade_values = [grade_c_pct * 100, grade_b_pct * 100, grade_a_pct * 100]
-        l_grade_colors = [COLORS["negative"], COLORS["warning"], COLORS["positive"]]
+    df_logistics = pd.DataFrame(cycle_data)
 
-        fig_grades = go.Figure()
-        fig_grades.add_trace(go.Bar(
-            y=l_grade_labels,
-            x=l_grade_values,
-            orientation="h",
-            marker_color=l_grade_colors,
-            text=[f"{v:.0f}%" for v in l_grade_values],
-            textposition="outside",
-        ))
-        fig_grades.update_layout(
-            title="Return Grade Distribution", showlegend=False,
-            xaxis=dict(range=[0, 105], title="% of Returns"),
-            yaxis=dict(type="category"),
-            height=250, hovermode="closest",
-        )
-        st.plotly_chart(fig_grades, use_container_width=True, config={"displayModeBar": False})
-
-    with grade_col2:
-        st.subheader("Cost per Cycle")
-
-        cycle_costs = []
-        for cycle in range(1, max_cycles + 1):
-            if cycle == 1:
-                cycle_costs.append({"Cycle": f"Cycle {cycle}", "Manufacturing": mfg_cost, "Refurbishment": 0, "Logistics": logistics})
-            else:
-                cycle_costs.append({"Cycle": f"Cycle {cycle}", "Manufacturing": 0, "Refurbishment": avg_refurb_cost, "Logistics": logistics})
-
-        df_cycle_costs = pd.DataFrame(cycle_costs)
-
-        fig_cycle = go.Figure()
-        fig_cycle.add_trace(go.Bar(name="Manufacturing", x=df_cycle_costs["Cycle"], y=df_cycle_costs["Manufacturing"],
-                                   marker_color=COLORS["primary"], text=[f"€{v:.0f}" if v > 0 else "" for v in df_cycle_costs["Manufacturing"]], textposition="inside"))
-        fig_cycle.add_trace(go.Bar(name="Refurbishment", x=df_cycle_costs["Cycle"], y=df_cycle_costs["Refurbishment"],
-                                   marker_color=COLORS["info"], text=[f"€{v:.0f}" if v > 0 else "" for v in df_cycle_costs["Refurbishment"]], textposition="inside"))
-        fig_cycle.add_trace(go.Bar(name="Logistics", x=df_cycle_costs["Cycle"], y=df_cycle_costs["Logistics"],
-                                   marker_color=COLORS["secondary"], text=[f"€{v:.0f}" for v in df_cycle_costs["Logistics"]], textposition="inside"))
-        fig_cycle.update_layout(barmode="stack", yaxis_title="Cost (EUR)", legend=dict(orientation="h", yanchor="bottom", y=1.02))
-        st.plotly_chart(fig_cycle, use_container_width=True)
-
-    st.markdown(f"**Key insight:** Cycle 1 costs **€{new_unit_cost:.0f}**. Cycles 2+ cost **€{refurb_unit_cost:.0f}** ({(1-refurb_unit_cost/new_unit_cost)*100:.0f}% reduction)")
-
-    st.markdown("---")
-
-    # Products in Service tracking
-    st.subheader("Products in Service Over Time")
-
-    lifecycle_data = []
-    starting_units = 100
-    products_in_service = starting_units
-    products_lost = 0
-
-    for cycle in range(0, max_cycles + 1):
-        if cycle == 0:
-            lifecycle_data.append({"Cycle": "New", "Products in Service": products_in_service, "Products Lost": products_lost})
-        else:
-            returned = products_in_service * return_rate
-            not_returned = products_in_service * (1 - return_rate)
-            products_lost += not_returned
-            grade_a_units = returned * grade_a_pct
-            grade_b_units = returned * grade_b_pct
-            grade_c_units = returned * grade_c_pct
-            products_lost += grade_c_units
-            products_in_service = grade_a_units + grade_b_units
-            lifecycle_data.append({"Cycle": f"Cycle {cycle}", "Products in Service": products_in_service, "Products Lost": products_lost})
-
-    lifecycle_df = pd.DataFrame(lifecycle_data)
-
-    fig_products = go.Figure()
-    fig_products.add_trace(go.Bar(
-        x=lifecycle_df["Cycle"], y=lifecycle_df["Products in Service"],
-        name="In Service", marker_color=COLORS["positive"],
-        text=[f"{v:.0f}" for v in lifecycle_df["Products in Service"]], textposition="outside",
+    fig_logistics = go.Figure()
+    fig_logistics.add_trace(go.Bar(
+        name="Delivery", x=df_logistics["Cycle"], y=df_logistics["Delivery"],
+        marker_color=COLORS["primary"],
+        text=[f"{sfmt(v)} NOK" for v in df_logistics["Delivery"]], textposition="inside",
     ))
-    fig_products.add_trace(go.Bar(
-        x=lifecycle_df["Cycle"], y=lifecycle_df["Products Lost"],
-        name="Lost (non-returns + scrap)", marker_color=COLORS["negative"],
-        text=[f"{v:.0f}" if v > 0 else "" for v in lifecycle_df["Products Lost"]], textposition="outside",
+    fig_logistics.add_trace(go.Bar(
+        name="Return", x=df_logistics["Cycle"], y=df_logistics["Return"],
+        marker_color=COLORS["secondary"],
+        text=[f"{sfmt(v)} NOK" for v in df_logistics["Return"]], textposition="inside",
     ))
-    fig_products.update_layout(
-        barmode="group",
-        yaxis_title="Number of Products (per 100)",
-        yaxis=dict(range=[0, 110], rangemode='tozero'),
-        xaxis_title="",
-        legend=dict(orientation="h", yanchor="bottom", y=1.02),
+    fig_logistics.add_trace(go.Bar(
+        name="Processing", x=df_logistics["Cycle"], y=df_logistics["Processing"],
+        marker_color=COLORS["info"],
+        text=[f"{sfmt(v)} NOK" if v > 0 else "" for v in df_logistics["Processing"]], textposition="inside",
+    ))
+    fig_logistics.update_layout(
+        barmode="stack",
+        yaxis_title="Cost (NOK)",
+        yaxis=dict(separatethousands=True),
     )
-    st.plotly_chart(fig_products, use_container_width=True)
+    st.plotly_chart(fig_logistics, use_container_width=True)
 
-    final_in_service = lifecycle_df.iloc[-1]["Products in Service"]
-    final_lost = lifecycle_df.iloc[-1]["Products Lost"]
-    st.info(f"Per 100 products: After {max_cycles} cycles, **{final_in_service:.0f}** still serviceable, **{final_lost:.0f}** lost")
+    total_logistics_lifecycle = sum(df_logistics["Delivery"]) + sum(df_logistics["Return"]) + sum(df_logistics["Processing"])
+    st.caption(f"Total logistics cost over {reuse_cycles} cycles: **{sfmt(int(total_logistics_lifecycle))} NOK** per product")
+
 
 # ============================================================
-# VIEW: SOURCING
+# VIEW: SOURCING (REDESIGN)
 # ============================================================
 elif selected_view == "Sourcing":
     st.header("Sourcing")
     st.markdown(f'<p style="color: {COLORS["text_muted"]}; margin: 0; font-size: 1.15rem;">For procurement, supply chain, and finance</p>', unsafe_allow_html=True)
-    st.markdown(f'<p style="color: {COLORS["text_muted"]}; margin: 0 0 1.5rem 0; font-size: 1.15rem;">Bill of materials, recycled content impact, and manufacturing cost breakdown</p>', unsafe_allow_html=True)
+    st.markdown(f'<p style="color: {COLORS["text_muted"]}; margin: 0 0 1.5rem 0; font-size: 1.15rem;">Material cost optimization, recycled content impact, and waste reduction</p>', unsafe_allow_html=True)
 
-    has_materials = "materials" in config and "bom" in config.get("materials", {})
-    has_labor = "labor" in config
-    has_overhead = "overhead" in config
+    foundation_banner()
 
-    if has_materials and has_labor and has_overhead:
+    # ── Sourcing calculations ──
+    recycled_target = st.session_state.sourcing_recycled_target / 100
+    closed_loop = st.session_state.sourcing_closed_loop / 100
+    production_eff = st.session_state.sourcing_production_eff / 100
+
+    has_bom = "materials" in config and "bom" in config.get("materials", {})
+
+    if has_bom:
         bom = config["materials"]["bom"]
 
-        # Recycled content sliders
-        with st.expander("Adjust Recycled Content", expanded=True):
-            st.markdown("**Adjust recycled material percentages to see cost impact:**")
-            recycled_sliders = {}
-            slider_cols = st.columns(3)
-            col_idx = 0
-
-            for component_key, component in bom.items():
-                if "virgin_cost_per_kg" in component:
-                    default_pct = component.get("recycled_content_pct", 0)
-                    with slider_cols[col_idx % 3]:
-                        recycled_sliders[component_key] = st.slider(
-                            f"{component.get('name', component_key)}",
-                            0, 100, int(default_pct * 100), step=5,
-                            key=f"recycled_{selected_product}_{component_key}",
-                            help=f"Virgin: €{component['virgin_cost_per_kg']:.2f}/kg, Recycled: €{component.get('recycled_cost_per_kg', component['virgin_cost_per_kg']):.2f}/kg"
-                        )
-                    col_idx += 1
-
-        # Calculate material costs
+        # Calculate material costs with recycled target applied
         material_data = []
-        total_material_cost = 0
-        total_material_cost_virgin = 0
+        total_cost_current = 0
+        total_cost_virgin = 0
         total_weight = 0
+        total_recycled_weight = 0
 
-        for component_key, component in bom.items():
-            weight = component.get("weight_kg", 0)
+        for comp_key, comp in bom.items():
+            weight = comp.get("weight_kg", 0)
             total_weight += weight
 
-            if "virgin_cost_per_kg" in component:
-                recycled_pct = recycled_sliders.get(component_key, component.get("recycled_content_pct", 0) * 100) / 100
-                virgin_cost = component["virgin_cost_per_kg"]
-                recycled_cost = component.get("recycled_cost_per_kg", virgin_cost)
-                cost_per_kg = (virgin_cost * (1 - recycled_pct)) + (recycled_cost * recycled_pct)
-                cost = weight * cost_per_kg
-                cost_virgin = weight * virgin_cost
-                recyclable = component.get("recyclable", False)
+            if "virgin_cost_per_kg" in comp:
+                virgin_cpk = comp["virgin_cost_per_kg"]
+                recycled_cpk = comp.get("recycled_cost_per_kg", virgin_cpk)
+                # Apply the slider target to recyclable materials
+                effective_recycled = recycled_target if comp.get("recyclable", False) else comp.get("recycled_content_pct", 0)
+                blended_cpk = virgin_cpk * (1 - effective_recycled) + recycled_cpk * effective_recycled
+                cost = weight * blended_cpk
+                cost_virgin = weight * virgin_cpk
+                total_recycled_weight += weight * effective_recycled
             else:
-                cost_per_kg = component.get("cost_per_kg", 0)
-                cost = weight * cost_per_kg
+                cpk = comp.get("cost_per_kg", 0)
+                cost = weight * cpk
                 cost_virgin = cost
-                recycled_pct = 0
-                recyclable = component.get("recyclable", False)
+                blended_cpk = cpk
+                effective_recycled = 0
 
-            total_material_cost += cost
-            total_material_cost_virgin += cost_virgin
+            total_cost_current += cost
+            total_cost_virgin += cost_virgin
 
             material_data.append({
-                "Component": component.get("name", component_key),
+                "Component": comp.get("name", comp_key),
                 "Weight (kg)": weight,
-                "Cost/kg": cost_per_kg,
-                "Total Cost": cost,
-                "Recycled %": recycled_pct * 100,
-                "Recyclable": "Yes" if recyclable else "No",
+                "Cost/kg (NOK)": blended_cpk,
+                "Total (NOK)": cost,
+                "Recycled %": effective_recycled * 100,
+                "Recyclable": comp.get("recyclable", False),
             })
 
-        labor_cost = config["labor"]["manufacturing"].get("total",
-                        config["labor"]["manufacturing"]["hours_per_unit"] *
-                        config["labor"]["manufacturing"]["hourly_rate"])
-        overhead_cost = config["overhead"]["manufacturing_per_unit"]
+        combined_recycled_pct = (total_recycled_weight / total_weight * 100) if total_weight > 0 else 0
+        waste_rate = (1 - production_eff) * 100
+        cost_per_kg = total_cost_current / total_weight if total_weight > 0 else 0
 
-        cost_col1, cost_col2 = st.columns(2)
+        # ── Hero: Material Cost per Unit ──
+        st.markdown(hero_card(
+            "Material Cost per Unit",
+            sfmt(int(total_cost_current)),
+            "NOK",
+            f"Based on {combined_recycled_pct:.0f}% recycled content target"
+        ), unsafe_allow_html=True)
 
-        with cost_col1:
-            st.subheader("Manufacturing Cost Waterfall")
+        st.markdown('<div style="margin-top: 1.5rem;"></div>', unsafe_allow_html=True)
 
-            fig_waterfall = go.Figure(go.Waterfall(
-                orientation="v",
-                measure=["relative", "relative", "relative", "total"],
-                x=["Materials", "Labor", "Overhead", "Total"],
-                y=[total_material_cost, labor_cost, overhead_cost, 0],
-                text=[f"€{total_material_cost:.0f}", f"€{labor_cost:.0f}",
-                      f"€{overhead_cost:.0f}", f"€{total_material_cost + labor_cost + overhead_cost:.0f}"],
-                textposition="outside",
-                connector={"line": {"color": COLORS["border"]}},
-                increasing={"marker": {"color": COLORS["primary"]}},
-                totals={"marker": {"color": COLORS["info"]}},
-            ))
-            fig_waterfall.update_layout(title=f"Manufacturing Cost: €{mfg_cost:.0f}", yaxis_title="EUR", showlegend=False)
-            st.plotly_chart(fig_waterfall, use_container_width=True)
+        # ── Supporting metrics ──
+        s1, s2, s3, s4 = st.columns(4)
+        with s1:
+            st.markdown(metric_card("Combined Recycled", f"{combined_recycled_pct:.0f}%", color=COLORS["positive"]), unsafe_allow_html=True)
+        with s2:
+            st.markdown(metric_card("Virgin Material Cost", sfmt(int(total_cost_virgin)), "NOK", COLORS["negative"]), unsafe_allow_html=True)
+        with s3:
+            st.markdown(metric_card("Waste Rate", f"{waste_rate:.0f}%", color=COLORS["warning"]), unsafe_allow_html=True)
+        with s4:
+            st.markdown(metric_card("Cost / kg", f"{sfmt(cost_per_kg, 1)}", "NOK"), unsafe_allow_html=True)
 
-        with cost_col2:
-            st.subheader("Bill of Materials")
-            mat_df = pd.DataFrame(material_data)
-            st.dataframe(mat_df.style.format({
-                "Weight (kg)": "{:.1f}", "Cost/kg": "€{:.2f}",
-                "Total Cost": "€{:.2f}", "Recycled %": "{:.0f}%",
-            }), hide_index=True)
-
-        # Summary
-        recyclable_weight = sum(m["Weight (kg)"] for m in material_data if m["Recyclable"] == "Yes")
-        recyclable_pct = recyclable_weight / total_weight * 100 if total_weight > 0 else 0
-        cost_savings = total_material_cost_virgin - total_material_cost
+        savings = total_cost_virgin - total_cost_current
+        if savings > 0:
+            st.success(f"Using {combined_recycled_pct:.0f}% recycled content saves **{sfmt(int(savings))} NOK** per unit vs 100% virgin materials ({savings/total_cost_virgin*100:.1f}% reduction)")
 
         st.markdown("---")
-        st.subheader("Sourcing Summary")
 
-        summary_cols = st.columns(4)
-        with summary_cols[0]:
-            st.metric("Total Weight", f"{total_weight:.1f} kg")
-        with summary_cols[1]:
-            st.metric("Material Cost", f"€{total_material_cost:.2f}")
-        with summary_cols[2]:
-            st.metric("Recyclable", f"{recyclable_pct:.0f}%", help="By weight")
-        with summary_cols[3]:
-            if cost_savings > 0:
-                st.metric("Recycled Savings", f"€{cost_savings:.2f}", delta=f"{cost_savings/total_material_cost_virgin*100:.1f}% vs virgin")
-            else:
-                st.metric("Recycled Savings", "€0", help="Adjust sliders above")
+        # ── Chart 1: Recycled vs Virgin Cost ──
+        st.subheader("Recycled vs Virgin Cost Comparison")
 
-        if cost_savings > 0:
-            st.success(f"Using recycled content saves **€{cost_savings:.2f}** vs 100% virgin materials")
+        fig_compare = go.Figure()
+        fig_compare.add_trace(go.Bar(
+            x=["100% Virgin", "Current Mix"],
+            y=[total_cost_virgin, total_cost_current],
+            marker_color=[COLORS["negative"], COLORS["positive"]],
+            text=[f"{sfmt(int(total_cost_virgin))} NOK", f"{sfmt(int(total_cost_current))} NOK"],
+            textposition="outside",
+        ))
+        if savings > 0:
+            fig_compare.add_annotation(
+                x=1, y=total_cost_current + (total_cost_virgin - total_cost_current) / 2,
+                text=f"Saves {sfmt(int(savings))} NOK",
+                showarrow=True, arrowhead=2,
+                font=dict(size=14, color=COLORS["positive"]),
+            )
+        fig_compare.update_layout(
+            yaxis_title="Material Cost (NOK)",
+            showlegend=False,
+            yaxis=dict(separatethousands=True),
+        )
+        st.plotly_chart(fig_compare, use_container_width=True)
+
+        st.markdown("---")
+
+        # ── Chart 2: Recycled Content Impact by Material ──
+        st.subheader("Recycled Content by Material Type")
+
+        mat_df = pd.DataFrame(material_data)
+        recyclable_df = mat_df[mat_df["Recyclable"]].sort_values("Weight (kg)", ascending=True)
+
+        if not recyclable_df.empty:
+            fig_materials = go.Figure()
+            fig_materials.add_trace(go.Bar(
+                y=recyclable_df["Component"],
+                x=recyclable_df["Recycled %"],
+                orientation="h",
+                marker_color=COLORS["primary"],
+                text=[f"{v:.0f}%" for v in recyclable_df["Recycled %"]],
+                textposition="outside",
+                name="Recycled Content",
+            ))
+            fig_materials.update_layout(
+                xaxis=dict(range=[0, 110], title="Recycled Content (%)"),
+                showlegend=False,
+            )
+            st.plotly_chart(fig_materials, use_container_width=True)
+
+        # BOM table
+        with st.expander("Full Bill of Materials"):
+            display_df = mat_df.copy()
+            display_df["Recyclable"] = display_df["Recyclable"].map({True: "Yes", False: "No"})
+            st.dataframe(display_df.style.format({
+                "Weight (kg)": "{:.1f}",
+                "Cost/kg (NOK)": "{:.1f}",
+                "Total (NOK)": "{:.0f}",
+                "Recycled %": "{:.0f}%",
+            }), hide_index=True)
 
     else:
-        st.info("Detailed cost breakdown not available. Add `materials`, `labor`, and `overhead` sections to config.")
+        st.info("Add BOM data to product config for detailed sourcing analysis.")
+
 
 # ============================================================
-# VIEW: MARKET
+# VIEW: MARKET (REDESIGN)
 # ============================================================
 elif selected_view == "Market":
     st.header("Market")
     st.markdown(f'<p style="color: {COLORS["text_muted"]}; margin: 0; font-size: 1.15rem;">For marketing, sales, and business development</p>', unsafe_allow_html=True)
-    st.markdown(f'<p style="color: {COLORS["text_muted"]}; margin: 0 0 1.5rem 0; font-size: 1.15rem;">Customer value proposition, pricing analysis, and environmental impact story</p>', unsafe_allow_html=True)
+    st.markdown(f'<p style="color: {COLORS["text_muted"]}; margin: 0 0 1.5rem 0; font-size: 1.15rem;">Customer retention, satisfaction, and subscription tier analysis</p>', unsafe_allow_html=True)
 
-    # Customer Value Proposition
+    foundation_banner()
+
+    # ── Market calculations ──
+    quality_level = st.session_state.market_quality_level
+    pricing_discount = st.session_state.market_pricing_discount / 100
+    subscription_tier = st.session_state.market_subscription_tier
+
+    # Customer retention = 50% + (quality - 1) * 9%
+    retention_rate = min(100, 50 + (quality_level - 1) * 9)
+    satisfaction = min(10, 3 + quality_level * 1.1)
+
+    # Tier multipliers
+    tier_config = {
+        "Basic": {"price_mult": 0.75, "service_mult": 0.7, "share": 40},
+        "Standard": {"price_mult": 1.0, "service_mult": 1.0, "share": 45},
+        "Premium": {"price_mult": 1.35, "service_mult": 1.3, "share": 15},
+    }
+    tier = tier_config[subscription_tier]
+
+    effective_price = lease_price * tier["price_mult"] * (1 - pricing_discount)
+    revenue_per_customer_yr = effective_price * 12
+    market_penetration = min(25, 5 + quality_level * 2 + pricing_discount * 10)
+    exchange_rate = retention_rate * 0.85  # % who actually return product
+
+    # ── Hero: Customer Retention Rate ──
+    st.markdown(hero_card(
+        "Customer Retention Rate",
+        f"{retention_rate:.0f}%",
+        subtitle=f"Based on service quality level {quality_level}/6"
+    ), unsafe_allow_html=True)
+
+    st.markdown('<div style="margin-top: 1.5rem;"></div>', unsafe_allow_html=True)
+
+    # ── Supporting metrics ──
+    s1, s2, s3, s4 = st.columns(4)
+    with s1:
+        st.markdown(metric_card("Satisfaction", f"{satisfaction:.1f}", "/10"), unsafe_allow_html=True)
+    with s2:
+        st.markdown(metric_card("Revenue / Customer", sfmt(int(revenue_per_customer_yr)), "NOK/yr", COLORS["positive"]), unsafe_allow_html=True)
+    with s3:
+        st.markdown(metric_card("Market Penetration", f"{market_penetration:.0f}%", color=COLORS["info"]), unsafe_allow_html=True)
+    with s4:
+        st.markdown(metric_card("Exchange Rate", f"{exchange_rate:.0f}%", color=COLORS["secondary"]), unsafe_allow_html=True)
+
+    st.markdown("---")
+
+    # ── Chart 1: Quality Impact on Retention ──
+    st.subheader("Quality Impact on Retention")
+
+    quality_levels = list(range(1, 7))
+    retention_rates = [min(100, 50 + (q - 1) * 9) for q in quality_levels]
+
+    fig_retention = go.Figure()
+    fig_retention.add_trace(go.Scatter(
+        x=quality_levels, y=retention_rates,
+        mode="lines+markers",
+        line=dict(color=COLORS["primary"], width=3),
+        marker=dict(size=10),
+        name="Retention Rate",
+    ))
+    # Highlight current level
+    fig_retention.add_trace(go.Scatter(
+        x=[quality_level], y=[retention_rate],
+        mode="markers+text",
+        marker=dict(size=16, color=COLORS["warning"], symbol="star"),
+        text=[f"{retention_rate:.0f}%"],
+        textposition="top center",
+        name="Current",
+    ))
+    fig_retention.update_layout(
+        xaxis_title="Service Quality Level",
+        yaxis_title="Customer Retention (%)",
+        xaxis=dict(dtick=1),
+        yaxis=dict(range=[40, 105]),
+        showlegend=False,
+    )
+    st.plotly_chart(fig_retention, use_container_width=True)
+
+    st.markdown("---")
+
+    # ── Chart 2: Subscription Tier Distribution ──
+    st.subheader("Subscription Tier Distribution")
+
+    tier_names = ["Basic", "Standard", "Premium"]
+    tier_shares = [tier_config[t]["share"] for t in tier_names]
+    tier_prices = [lease_price * tier_config[t]["price_mult"] for t in tier_names]
+    tier_colors = [COLORS["info"], COLORS["primary"], COLORS["warning"]]
+
+    fig_tiers = go.Figure()
+    fig_tiers.add_trace(go.Bar(
+        x=tier_names,
+        y=tier_shares,
+        marker_color=tier_colors,
+        text=[f"{s}%<br>{sfmt(int(p))} NOK/mo" for s, p in zip(tier_shares, tier_prices)],
+        textposition="outside",
+    ))
+    # Highlight selected tier
+    selected_idx = tier_names.index(subscription_tier)
+    fig_tiers.add_trace(go.Scatter(
+        x=[subscription_tier], y=[tier_shares[selected_idx]],
+        mode="markers",
+        marker=dict(size=14, color=COLORS["warning"], symbol="diamond"),
+        name="Selected",
+        showlegend=False,
+    ))
+    fig_tiers.update_layout(
+        yaxis_title="Market Share (%)",
+        showlegend=False,
+        yaxis=dict(range=[0, 65]),
+    )
+    st.plotly_chart(fig_tiers, use_container_width=True)
+
+    # Customer value comparison
+    st.markdown("---")
     st.subheader("Customer Value Proposition")
 
-    value_cols = st.columns(3)
-    with value_cols[0]:
-        st.metric("Retail Price", f"€{retail_price:,}", help="What customers pay to buy")
-    with value_cols[1]:
-        st.metric("LiiS Lease Total", f"€{total_lease_cost:,}", delta=f"€{lease_price}/mo × {lease_term}mo")
-    with value_cols[2]:
-        savings = retail_price - total_lease_cost
-        if savings > 0:
-            st.metric("Customer Saves", f"€{savings:,}", delta=f"{savings/retail_price*100:.0f}% less than buying")
+    effective_annual = effective_price * 12
+    retail = config["product"].get("retail_price", 0)
+    use_years = config["design"].get("use_cycle_years", 3)
+    annual_ownership = retail / use_years if use_years > 0 else 0
+
+    v1, v2, v3 = st.columns(3)
+    with v1:
+        st.markdown(metric_card("Retail Price", sfmt(retail), "NOK", COLORS["negative"]), unsafe_allow_html=True)
+    with v2:
+        st.markdown(metric_card("LiiS Annual Cost", sfmt(int(effective_annual)), "NOK", COLORS["positive"]), unsafe_allow_html=True)
+    with v3:
+        saving = annual_ownership - effective_annual
+        if saving > 0:
+            st.markdown(metric_card("Annual Saving", sfmt(int(saving)), "NOK", COLORS["positive"]), unsafe_allow_html=True)
         else:
-            st.metric("Premium", f"€{-savings:,}", help="Premium for flexibility")
+            st.markdown(metric_card("Premium", sfmt(int(-saving)), "NOK", COLORS["warning"]), unsafe_allow_html=True)
+
+
+# ============================================================
+# VIEW: SUSTAINABILITY (NEW)
+# ============================================================
+elif selected_view == "Sustainability":
+    st.header("Sustainability")
+    st.markdown(f'<p style="color: {COLORS["text_muted"]}; margin: 0; font-size: 1.15rem;">For sustainability officers, ESG reporting, and regulatory compliance</p>', unsafe_allow_html=True)
+    st.markdown(f'<p style="color: {COLORS["text_muted"]}; margin: 0 0 1.5rem 0; font-size: 1.15rem;">CO2 savings, circular loop strategies, and regulatory mapping</p>', unsafe_allow_html=True)
+
+    foundation_banner()
+
+    # ── Sustainability calculations ──
+    sust_cycles = st.session_state.sust_reuse_cycles
+    sust_recycled = st.session_state.sust_recycled_content / 100
+    sust_efficiency = st.session_state.sust_production_eff / 100
+
+    portfolio_size = st.session_state.strategy_portfolio
+
+    # CO2 data from config
+    co2_mfg = config["environmental"]["co2_manufacturing_kg"]
+    co2_refurb = config["environmental"]["co2_refurbishment_kg"]
+    co2_logistics = config["environmental"]["co2_logistics_kg"]
+
+    # Linear model: N products, each manufactured new
+    linear_co2_total = portfolio_size * sust_cycles * co2_mfg
+    linear_cost_total = portfolio_size * sust_cycles * mfg_cost
+
+    # Circular model: 1st life = 100%, reuse = 20%, remanufacture = 40%, recycle = 70%
+    # Simplified: first cycle full mfg CO2, subsequent cycles much lower
+    circular_co2_per_product = co2_mfg  # first life
+    for cycle in range(2, sust_cycles + 1):
+        circular_co2_per_product += co2_refurb + co2_logistics  # reuse cycles
+
+    circular_co2_total = portfolio_size * circular_co2_per_product
+    circular_cost_total = portfolio_size * (mfg_cost + (sust_cycles - 1) * (avg_refurb_cost + logistics))
+
+    co2_savings_pct = ((linear_co2_total - circular_co2_total) / linear_co2_total * 100) if linear_co2_total > 0 else 0
+    cost_savings_pct = ((linear_cost_total - circular_cost_total) / linear_cost_total * 100) if linear_cost_total > 0 else 0
+    products_avoided = portfolio_size * (sust_cycles - 1)
+    material_recovery = return_rate * (grade_a_pct + grade_b_pct) * 100
+    co2_per_product = circular_co2_per_product
+
+    # Loop strategy breakdown
+    slowing_savings = co2_mfg * (sust_cycles - 1) * 0.80  # reuse avoids most mfg CO2
+    closing_savings = co2_mfg * sust_recycled * 0.30  # recycled content reduces virgin extraction
+    narrowing_savings = co2_mfg * sust_efficiency * 0.10  # efficiency reduces waste in production
+
+    # ── Hero: CO2 Savings vs Linear ──
+    st.markdown(hero_card(
+        "CO2 Savings vs Linear",
+        f"{co2_savings_pct:.0f}%",
+        subtitle=f"Circular model saves {sfmt(int(linear_co2_total - circular_co2_total))} kg CO2 across portfolio"
+    ), unsafe_allow_html=True)
+
+    st.markdown('<div style="margin-top: 1.5rem;"></div>', unsafe_allow_html=True)
+
+    # ── Supporting metrics ──
+    s1, s2, s3, s4 = st.columns(4)
+    with s1:
+        st.markdown(metric_card("Cost Savings vs Linear", f"{cost_savings_pct:.0f}%", color=COLORS["positive"]), unsafe_allow_html=True)
+    with s2:
+        st.markdown(metric_card("Products Avoided", sfmt(products_avoided), "units", COLORS["positive"]), unsafe_allow_html=True)
+    with s3:
+        st.markdown(metric_card("Material Recovery", f"{material_recovery:.0f}%", color=COLORS["info"]), unsafe_allow_html=True)
+    with s4:
+        st.markdown(metric_card("CO2 / Product", f"{co2_per_product:.1f}", "kg", COLORS["secondary"]), unsafe_allow_html=True)
 
     st.markdown("---")
 
-    # Environmental Story
-    st.subheader("Environmental Impact Story")
+    # ── Chart 1: Linear vs Circular ──
+    st.subheader("Linear vs Circular Model Comparison")
 
-    co2_per_unit = config["environmental"]["co2_manufacturing_kg"]
-    co2_saved_per_customer = co2_per_unit * (1 - 1/max_cycles)
+    fig_compare = go.Figure()
+    categories = ["CO2 Emissions (kg)", "Total Cost (NOK)"]
 
-    env_cols = st.columns(3)
-    with env_cols[0]:
-        st.metric("CO2 Saved per Customer", f"{co2_saved_per_customer:.1f} kg", help="vs buying new each time")
-    with env_cols[1]:
-        st.metric("Products Kept in Use", f"{max_cycles} families", help="One product serves multiple families")
-    with env_cols[2]:
-        st.metric("Quality Guarantee", f"{grade_a_pct:.0%} Grade A", help="Products inspected and certified")
-
-    st.success(f"""
-    **The LiiS Story:** Instead of buying a €{retail_price} product that sits unused after {config['design']['use_cycle_years']} years,
-    families pay just **€{total_lease_cost}** and return it for the next family.
-
-    Each product serves **{max_cycles} families**, saving **{co2_per_unit * (max_cycles-1):.0f} kg CO2** in manufacturing.
-    """)
-
-    st.markdown("---")
-
-    # Price vs Value Analysis
-    st.subheader("Price vs Value Analysis")
-
-    price_range = list(range(15, 51, 5))
-    pricing_data = []
-
-    for test_price in price_range:
-        test_revenue = test_price * lease_term
-        vs_retail = retail_price - test_revenue if retail_price > 0 else 0
-
-        pricing_data.append({
-            "Monthly Price": test_price,
-            "Total Lease Cost": test_revenue,
-            "Savings vs Buy": vs_retail,
-        })
-
-    pricing_df = pd.DataFrame(pricing_data)
-
-    fig_customer = go.Figure()
-    fig_customer.add_trace(go.Bar(
-        x=pricing_df["Monthly Price"], y=pricing_df["Total Lease Cost"],
-        name="Lease Cost (1 term)", marker_color=COLORS["primary"],
+    fig_compare.add_trace(go.Bar(
+        x=categories,
+        y=[linear_co2_total, linear_cost_total],
+        name="Linear (buy new each time)",
+        marker_color=COLORS["negative"],
+        text=[sfmt(int(linear_co2_total)), sfmt(int(linear_cost_total))],
+        textposition="outside",
     ))
-
-    if retail_price > 0:
-        fig_customer.add_hline(y=retail_price, line_dash="dash", line_color=COLORS["negative"], line_width=2,
-                               annotation_text=f"Retail: €{retail_price}", annotation_position="right")
-
-    fig_customer.add_trace(go.Scatter(
-        x=[lease_price], y=[lease_price * lease_term], mode="markers",
-        name=f"Current (€{lease_price}/mo)", marker=dict(size=14, color=COLORS["warning"], symbol="star"),
+    fig_compare.add_trace(go.Bar(
+        x=categories,
+        y=[circular_co2_total, circular_cost_total],
+        name="Circular (reuse model)",
+        marker_color=COLORS["positive"],
+        text=[sfmt(int(circular_co2_total)), sfmt(int(circular_cost_total))],
+        textposition="outside",
     ))
-    fig_customer.update_layout(title="Customer Cost vs Retail Price", xaxis_title="Monthly Lease Price (EUR)",
-                               yaxis_title="Total Customer Cost (EUR)")
-    st.plotly_chart(fig_customer, use_container_width=True)
+    fig_compare.update_layout(
+        barmode="group",
+        yaxis_title="Value",
+        yaxis=dict(separatethousands=True),
+    )
+    st.plotly_chart(fig_compare, use_container_width=True)
 
-    if retail_price > 0 and total_lease_cost < retail_price:
-        st.success(f"At €{lease_price}/mo, customers **save €{retail_price - total_lease_cost}** ({(retail_price - total_lease_cost)/retail_price*100:.0f}% less than buying)")
-
-    # Market Positioning
     st.markdown("---")
-    st.subheader("Market Positioning")
+
+    # ── Chart 2: CO2 Savings by Loop Strategy (Waterfall) ──
+    st.subheader("CO2 Savings by Loop Strategy")
+    st.markdown("The three circular strategies: **Slowing** (reuse), **Closing** (recycled content), **Narrowing** (efficiency).")
+
+    fig_waterfall = go.Figure(go.Waterfall(
+        orientation="v",
+        measure=["absolute", "relative", "relative", "relative", "total"],
+        x=["Linear Baseline", "Slowing (Reuse)", "Closing (Recycling)", "Narrowing (Efficiency)", "Circular Total"],
+        y=[co2_mfg * sust_cycles, -slowing_savings, -closing_savings, -narrowing_savings, 0],
+        text=[f"{co2_mfg * sust_cycles:.1f}", f"-{slowing_savings:.1f}", f"-{closing_savings:.1f}", f"-{narrowing_savings:.1f}",
+              f"{co2_mfg * sust_cycles - slowing_savings - closing_savings - narrowing_savings:.1f}"],
+        textposition="outside",
+        connector={"line": {"color": COLORS["border"]}},
+        decreasing={"marker": {"color": COLORS["positive"]}},
+        increasing={"marker": {"color": COLORS["negative"]}},
+        totals={"marker": {"color": COLORS["info"]}},
+    ))
+    fig_waterfall.update_layout(
+        yaxis_title="CO2 per Product (kg)",
+        showlegend=False,
+    )
+    st.plotly_chart(fig_waterfall, use_container_width=True)
+
+    st.caption(f"Per-product CO2: Linear = {co2_mfg * sust_cycles:.1f} kg, Circular = {co2_per_product:.1f} kg")
+
+    st.markdown("---")
+
+    # ── ESPR / EPR Regulatory Mapping ──
+    st.subheader("ESPR / EPR Regulatory Mapping")
+    st.markdown("How LiiS circular model maps to upcoming EU regulations.")
 
     st.markdown(f"""
-    | Message | Proof Point |
-    |---------|-------------|
-    | **Save money** | €{retail_price - total_lease_cost if retail_price > total_lease_cost else 0} less than buying |
-    | **Sustainable choice** | {co2_per_unit * (max_cycles-1):.0f} kg CO2 saved per product |
-    | **Quality guaranteed** | {grade_a_pct:.0%} of products return in Grade A condition |
-    | **Hassle-free** | Free delivery, easy returns, no storage needed |
-    | **Circular economy** | One product serves {max_cycles} families |
+    | Regulation | Requirement | LiiS Circular Model |
+    |------------|-------------|---------------------|
+    | **ESPR** (Ecodesign) | Product durability & repairability | {sust_cycles} reuse cycles, modular design |
+    | **ESPR** (Digital Product Passport) | Material traceability | BOM tracking, {sust_recycled*100:.0f}% recycled content |
+    | **EPR** (Extended Producer Responsibility) | End-of-life collection | {return_rate*100:.0f}% return rate, grade-based processing |
+    | **EU Taxonomy** | Circular economy contribution | {co2_savings_pct:.0f}% CO2 reduction vs linear |
+    | **CSRD** (Sustainability Reporting) | Environmental impact disclosure | Full lifecycle tracking per product |
     """)
 
-    st.markdown("---")
-    st.subheader("Competitive Advantages")
+    # Assumptions log
+    with st.expander("Simulation Assumptions"):
+        st.markdown(f"""
+        **CO2 Model:**
+        - Manufacturing: {co2_mfg} kg CO2 per new product
+        - Refurbishment: {co2_refurb} kg CO2 per cycle
+        - Logistics: {co2_logistics} kg CO2 per cycle
+        - Reuse cycles avoid ~80% of manufacturing CO2
+        - Recycled content reduces virgin extraction CO2 by ~30%
+        - Production efficiency reduces waste CO2 by ~10%
 
-    st.markdown("""
-    | vs Traditional Retail | vs Other Rental |
-    |----------------------|-----------------|
-    | Lower total cost | Professional refurbishment |
-    | No resale hassle | Quality guarantee |
-    | Sustainable choice | Circular model transparency |
-    | Flexibility to upgrade | CTI-certified process |
-    """)
+        **Cost Model:**
+        - Linear: {sust_cycles} x manufacturing cost ({sfmt(mfg_cost)} NOK)
+        - Circular: 1x manufacturing + {sust_cycles - 1}x refurbishment ({sfmt(avg_refurb_cost)} NOK) + logistics ({sfmt(logistics)} NOK)
 
+        *These are simulated estimates for decision support, not audited figures.*
+        """)
