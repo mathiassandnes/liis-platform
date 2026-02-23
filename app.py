@@ -223,8 +223,6 @@ if "strategy_customer_base" not in st.session_state:
 
 # Render sidebar based on selected view
 if selected_view == "Strategy":
-    st.sidebar.header("Portfolio Parameters")
-    st.sidebar.caption("Adjust to see impact on profitability")
 
     st.sidebar.slider(
         "Product Portfolio", 100, 10000, step=50,
