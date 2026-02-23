@@ -118,10 +118,14 @@ st.markdown(f"""
     .stSuccess, .stInfo {{ border-radius: 8px; }}
     .stDataFrame {{ border-radius: 8px; }}
     .streamlit-expanderHeader {{ border-radius: 8px; }}
-    [data-testid="stSidebar"] > div:first-child {{ padding: 0 !important; }}
+    /* Sidebar: kill all top spacing */
+    [data-testid="stSidebar"] > div {{ padding-top: 0 !important; margin-top: 0 !important; }}
+    [data-testid="stSidebar"] [data-testid="stSidebarContent"] {{ padding-top: 0 !important; }}
     [data-testid="stSidebar"] [data-testid="stVerticalBlock"] {{ gap: 0.5rem; }}
-    section[data-testid="stSidebar"] {{ padding: 0 !important; }}
+    [data-testid="stSidebar"] .stElementContainer:first-child {{ margin-top: 0 !important; }}
+    section[data-testid="stSidebar"] {{ padding-top: 0 !important; }}
     [data-testid="stSidebarCollapsedControl"] {{ top: 0.5rem; }}
+    /* Dropdowns: non-editable */
     [data-testid="stSidebar"] [data-testid="stSelectbox"] input {{ pointer-events: none; caret-color: transparent; }}
 </style>
 """, unsafe_allow_html=True)
@@ -150,7 +154,7 @@ products = load_products()
 # ============================================================
 with open("branding/image.png", "rb") as f:
     logo_b64 = base64.b64encode(f.read()).decode()
-st.sidebar.markdown(f'<img src="data:image/png;base64,{logo_b64}" style="height: 44px; margin-bottom: 1rem;">', unsafe_allow_html=True)
+st.sidebar.markdown(f'<img src="data:image/png;base64,{logo_b64}" style="height: 44px; margin: 0 0 1rem 0; padding: 0; display: block;">', unsafe_allow_html=True)
 st.sidebar.header("View")
 selected_view = st.sidebar.selectbox(
     "Select stakeholder view",
