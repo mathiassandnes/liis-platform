@@ -8,7 +8,6 @@ product:
   brand: "BeSafe"
   safety_standard: "UN R129 (i-Size)"
   retail_price: 6325                 # NOK retail price
-  image_url: "https://carseatninja.com/cdn/shop/files/11036240_BeSafe_Beyond_Fresh-Black-Cab_Base_Right_Reclined_Cushions.png?v=1716156694"
   product_url: "https://www.besafe.com/no/bilstoler/smabarnstol/beyond/"
   features:
     - "Rear-facing up to 125 cm / 6 years"

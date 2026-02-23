@@ -144,7 +144,7 @@ products = load_products()
 # ============================================================
 # SIDEBAR - Product Selection & View Selection
 # ============================================================
-with open("liis branding/image.png", "rb") as f:
+with open("branding/image.png", "rb") as f:
     logo_b64 = base64.b64encode(f.read()).decode()
 st.sidebar.markdown(f'<img src="data:image/png;base64,{logo_b64}" style="height: 44px; margin-bottom: 1rem;">', unsafe_allow_html=True)
 st.sidebar.header("View")
@@ -164,8 +164,11 @@ selected_product = st.sidebar.selectbox(
 )
 config = products[selected_product]
 
-if "image_url" in products[selected_product].get("product", {}):
-    st.sidebar.image(products[selected_product]["product"]["image_url"], use_column_width=True)
+product_image_path = Path("products") / selected_product / "image.png"
+if not product_image_path.exists():
+    product_image_path = Path("products") / selected_product / "image.webp"
+if product_image_path.exists():
+    st.sidebar.image(str(product_image_path), use_column_width=True)
 
 
 # ============================================================

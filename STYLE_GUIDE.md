@@ -5,7 +5,7 @@ This document defines the visual style for the LiiS Circular Economy Simulator. 
 ## Brand Assets
 
 ```
-liis branding/
+branding/
 ├── Futura.ttc                              # Brand font
 ├── pasted-image-1.png                      # Logo (deep purple, for light backgrounds)
 ├── pasted-image-2-1.png                    # Logo (light green, for dark backgrounds)

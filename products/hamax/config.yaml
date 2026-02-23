@@ -8,7 +8,6 @@ product:
   brand: "Hamax"
   safety_standard: "EN 15918"
   retail_price: 11489              # NOK retail price
-  image_url: "https://hamax.com/nb/barn/sykkelvogner/outback-2-seter?pid=Native-ProductBase-MainProductImage&adjust=1&x=800&format=webp"
   product_url: "https://hamax.com/nb/barn/sykkelvogner/outback-2-seter"
   features:
     - "2-seat capacity, max 22kg per child"

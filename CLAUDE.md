@@ -12,10 +12,14 @@ This is a circular economy simulator for LiiS.com, a Norwegian children's produc
 simulator/
 ├── app.py                 # Main Streamlit dashboard (single file)
 ├── products/
-│   ├── besafe/config.yaml # BeSafe iZi Turn car seat (€669 retail)
-│   └── hamax/config.yaml  # Hamax Outback trailer (€999 retail)
+│   ├── besafe/
+│   │   ├── config.yaml    # BeSafe Beyond car seat (6325 NOK retail)
+│   │   └── image.png      # Product image
+│   └── hamax/
+│       ├── config.yaml    # Hamax Outback trailer (11489 NOK retail)
+│       └── image.webp     # Product image
+├── branding/              # Brand assets (Futura font, logo)
 ├── STYLE_GUIDE.md         # LiiS brand colors, fonts, chart theming
-├── liis branding/         # Brand assets (Futura font, logos, palette)
 ├── .streamlit/config.toml # LiiS light theme config
 ├── requirements.txt       # Python dependencies
 └── .claude/skills/        # Claude skills for common tasks

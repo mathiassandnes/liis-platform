@@ -1,0 +1,121 @@
+# LiiS Parkdress Configuration
+# Children's 3-season outdoor coverall for LiiS circular leasing model
+
+product:
+  name: "LiiS Parkdress"
+  category: "outdoor_clothing"
+  description: "3-season children's coverall with Primaloft® inner suit and nylon shell. Designed for kindergarten outdoor play with freedom of movement."
+  brand: "LiiS"
+  safety_standard: "OEKO-TEX"
+  retail_price: 2500                # NOK estimated retail equivalent
+  product_url: "https://www.liis.com/en/parkdressen"
+  features:
+    - "3-season system: Primaloft® inner + shell for winter, shell alone for spring/autumn"
+    - "High-density nylon shell (stronger than polyester)"
+    - "Water column: 20,000 mm, breathability: 6000 g/m²"
+    - "All seams taped, YKK zippers"
+    - "OEKO-TEX certified materials"
+    - "Adjustable, removable hood"
+    - "Adjustable elastic waistband"
+
+design:
+  lifetime_years: 4               # Designed to last at least 4 years of use
+  use_cycle_years: 1              # ~1 year per child (outgrown quickly)
+  max_cycles: 4                   # Target reuse cycles
+  weight_kg: 0.8                  # Shell + inner suit combined estimate
+  main_materials:
+    - nylon_shell                 # High-density nylon outer
+    - primaloft_inner             # Primaloft® insulation suit
+    - zippers_hardware            # YKK zippers, snaps, velcro
+    - elastic_webbing             # Waistband, cuffs
+
+costs:
+  currency: "NOK"
+  manufacturing_unit_cost: 450    # Cost to manufacture new unit
+  refurbishment:
+    grade_a: 45                   # Wash + waterproofing re-treatment + inspect
+    grade_b: 175                  # Zipper replacement, patching, seam repair, labor
+    grade_c: 15                   # Disassembly for textile recycling
+  logistics:
+    delivery: 35                  # Delivery to kindergarten (batch)
+    return: 25                    # Return pickup from kindergarten (batch)
+
+materials:
+  bom:
+    nylon_shell:
+      name: "Nylon Shell Fabric"
+      weight_kg: 0.35
+      virgin_cost_per_kg: 120.00
+      recycled_cost_per_kg: 100.00
+      recycled_content_pct: 0.0
+      recyclable: false
+    primaloft_inner:
+      name: "Primaloft® Insulation Suit"
+      weight_kg: 0.25
+      cost_per_kg: 200.00
+      recyclable: false
+    zippers_hardware:
+      name: "YKK Zippers & Hardware"
+      weight_kg: 0.10
+      cost_per_kg: 300.00
+      replacement_cost: 75.00
+      recyclable: true
+      recovery_value_per_kg: 15.00
+    elastic_webbing:
+      name: "Elastic & Webbing"
+      weight_kg: 0.10
+      cost_per_kg: 80.00
+      recyclable: false
+  total_weight_kg: 0.8
+  total_material_cost: 121
+
+labor:
+  manufacturing:
+    hours_per_unit: 1.0
+    hourly_rate: 287.50
+    total: 287.50
+  refurbishment:
+    grade_a_hours: 0.2
+    grade_b_hours: 0.8
+    hourly_rate: 253.00
+  qc:
+    hours_per_unit: 0.15
+    hourly_rate: 276.00
+    total: 41.40
+
+overhead:
+  manufacturing_per_unit: 50.00
+
+cti_parameters:
+  target_eolrr: 0.80
+  target_pri_year2: 0.20
+  reusability_index: 0.85          # High — designed for multiple cycles
+  remanufacturability_index: 0.70  # Medium — zipper/patch repair straightforward
+  recyclability_index: 0.30        # Low — mixed textiles hard to recycle
+
+return_assumptions:
+  return_rate: 0.95                # Very high — kindergarten-managed returns
+  grade_distribution:
+    a: 0.60                        # 60% just need wash + re-waterproofing
+    b: 0.30                        # 30% need repair (zippers, patches, seams)
+    c: 0.10                        # 10% too worn for reuse
+  months_until_return: 12          # ~1 year per child
+
+environmental:
+  co2_manufacturing_kg: 8.0        # Textile manufacturing
+  co2_refurbishment_kg: 1.0
+  co2_logistics_kg: 0.5            # Low — batch delivery to kindergartens
+  water_manufacturing_l: 200       # Textile dyeing and treatment
+  water_refurbishment_l: 30        # Wash + re-waterproofing
+
+pricing:
+  lease_monthly: 86                # ~1030 NOK/year ÷ 12 months
+  lease_term_months: 12
+  deposit: 0
+
+notes:
+  - "LiiS's own product — designed specifically for circular subscription model"
+  - "Kindergarten-managed logistics = very high return rates"
+  - "3-season system extends usage across Norwegian weather conditions"
+  - "Main wear points: knees, elbows, zippers, waterproof coating"
+  - "Extending use by 9 months reduces environmental footprint by 20-30%"

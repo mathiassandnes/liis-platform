@@ -58,10 +58,12 @@ simulator/
 ├── app.py                    # Streamlit dashboard (main entry point)
 ├── products/
 │   ├── besafe/
-│   │   └── config.yaml       # BeSafe bilseat configuration
+│   │   ├── config.yaml       # BeSafe Beyond configuration
+│   │   └── image.png         # Product image
 │   └── hamax/
-│       └── config.yaml       # Hamax trailer configuration
-├── reports/                  # Exported reports
+│       ├── config.yaml       # Hamax Outback configuration
+│       └── image.webp        # Product image
+├── branding/                 # Brand assets (Futura font, logo)
 ├── src/
 │   ├── __init__.py
 │   └── simulator.py          # Core CTI/P&L calculations
