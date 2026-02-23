@@ -155,18 +155,14 @@ products = load_products()
 with open("branding/image.png", "rb") as f:
     logo_b64 = base64.b64encode(f.read()).decode()
 st.sidebar.markdown(f'<img src="data:image/png;base64,{logo_b64}" style="height: 44px; margin: -50px 0 1rem 0; padding: 0; display: block;">', unsafe_allow_html=True)
-st.sidebar.header("View")
 selected_view = st.sidebar.selectbox(
-    "Select stakeholder view",
+    "View",
     options=["Strategy", "Design", "Operations", "Logistics", "Sourcing", "Market", "Sustainability"],
     index=0,
-    help="Each view shows relevant controls and insights"
 )
 
-
-st.sidebar.header("Product Selection")
 selected_product = st.sidebar.selectbox(
-    "Choose a product",
+    "Product",
     options=list(products.keys()),
     format_func=lambda x: products[x]["product"]["name"],
 )
