@@ -246,7 +246,6 @@ if selected_view == "Strategy":
     st.session_state.mfg_cost = st.session_state.strategy_mfg_cost
 
 elif selected_view == "Design":
-    st.sidebar.header("Design Controls")
     if "design_damage_rate" not in st.session_state:
         st.session_state.design_damage_rate = 10
     if "design_repairability" not in st.session_state:
@@ -277,7 +276,6 @@ elif selected_view == "Design":
     st.session_state.refurb_needed_pct = _damage * _repair_factor * _spare_factor + (_damage - _damage * _repair_factor * _spare_factor)
 
 elif selected_view == "Operations":
-    st.sidebar.header("Operations Controls")
     if "ops_batch_size" not in st.session_state:
         st.session_state.ops_batch_size = 500
     if "ops_qa_level" not in st.session_state:
@@ -300,7 +298,6 @@ elif selected_view == "Operations":
     )
 
 elif selected_view == "Logistics":
-    st.sidebar.header("Logistics Controls")
     if "logistics_collection_freq" not in st.session_state:
         st.session_state.logistics_collection_freq = "Bi-weekly"
     if "logistics_cost_per_cycle" not in st.session_state:
@@ -319,7 +316,6 @@ elif selected_view == "Logistics":
     )
 
 elif selected_view == "Sourcing":
-    st.sidebar.header("Sourcing Controls")
     if "sourcing_recycled_target" not in st.session_state:
         st.session_state.sourcing_recycled_target = 20
     if "sourcing_closed_loop" not in st.session_state:
@@ -344,7 +340,6 @@ elif selected_view == "Sourcing":
     )
 
 elif selected_view == "Market":
-    st.sidebar.header("Market Controls")
     if "market_quality_level" not in st.session_state:
         st.session_state.market_quality_level = 4
     if "market_pricing_discount" not in st.session_state:
@@ -370,7 +365,6 @@ elif selected_view == "Market":
     )
 
 elif selected_view == "Sustainability":
-    st.sidebar.header("Sustainability Controls")
     if "sust_reuse_cycles" not in st.session_state:
         st.session_state.sust_reuse_cycles = 3
     if "sust_recycled_content" not in st.session_state:
